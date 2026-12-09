@@ -52,7 +52,9 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
-| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures }`, emitted when a user changes a preference in Settings. |
+| `locale: string` | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
+| `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -67,7 +69,7 @@ The host owns storage and submission; apart from user-initiated local downloads,
 
 ### Logo menu and downloads
 
-The logo menu provides Settings (appearance and spellcheck), Markdown help, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
+The logo menu provides Settings (appearance, language, and spellcheck), Markdown help, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
 
 Download HTML creates `document.html`, a standalone UTF-8 HTML document containing the current formatted content. Download Markdown creates `document.md` with the current `getMarkdown()` result. Both downloads are local and do not submit or change the document. HTML is generated from the normalized Markdown using the editor's sanitizer; it does not include the editor interface or styles. Image URLs remain references: images are neither downloaded nor embedded, relative URLs may not work when the file is opened locally, and opening an exported HTML file may request remote images. Browser download settings can prevent or change the resulting download; failures reported by the browser after initiation cannot be detected by the editor.
 
@@ -79,17 +81,46 @@ editor.theme = 'dark'
 editor.editorSpellcheck = false
 editor.settings = { disabledFeatures: ['image', 'table'] }
 editor.addEventListener('settings-change', (event) => {
-  console.log(event.detail.theme, event.detail.spellcheck, event.detail.disabledFeatures)
+  console.log(event.detail.theme, event.detail.spellcheck, event.detail.disabledFeatures, event.detail.locale)
 })
 ```
 
-The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [] }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list, removes duplicates, and `[]` re-enables all features. The getter and event detail contain independent arrays. `theme` and `editorSpellcheck` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en' }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list, removes duplicates, and `[]` re-enables all features. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
 
 Supported `disabledFeatures` identifiers are `bold`, `italic`, `strike`, `inline-code`, `heading`, `bullet-list`, `ordered-list`, `blockquote`, `code-block`, `link`, `image`, and `table`. Disabled features cannot be newly inserted using toolbar controls, supported keyboard or Markdown typing shortcuts, or rich-text paste. Paste retains usable text, including image alt text, rather than inserting disabled structures. Existing formatting can be removed; existing links can be edited or removed, and an existing image's alt text can be edited without replacing its URL. Disabling links or images closes an open picker and invalidates pending requests. Disabled controls remain visible but unavailable except for these existing-content operations.
 
 These settings do not sanitize host-provided `value` or remove existing content. Editing within an existing formatted element retains its formatting, and undo/redo may restore earlier content containing disabled features. This is an editing preference, not a security boundary. Configuration changes do not reset history, alter the document, or emit `input`.
 
 Programmatic property assignments, including restoring settings, do not emit `settings-change`; only changes made in the Settings dialog do. System color-scheme changes update the appearance without changing the `theme` preference or emitting the event. Invalid settings or unknown identifiers throw `TypeError` without applying any part of the assignment.
+
+### Localization
+
+The interface defaults to English; set `locale` to `nl` for Dutch or another BCP 47 language tag for a host-provided language. Locale tags are canonicalized, so for example `NL-be` becomes `nl-BE`. Assigning `translations` **replaces** the instance's entire host catalog; use `{}` to clear it.
+
+Settings offers English, Dutch, all host catalog locales, and the current locale even if it is not in the catalog. Options display native language names where available, with locale tags to distinguish variants; unsupported names fall back to their tags. The current locale is removed from the list after switching away if it is neither bundled nor in the catalog. Changing Language applies immediately without closing Settings, updates both `locale` and `settings.locale`, and emits one `settings-change` event. Assigning `locale`, `settings`, or `translations` programmatically does not emit that event.
+
+Each dictionary may contain `messages` and an optional `direction` (`ltr` or `rtl`):
+
+```ts
+import { englishTranslations, helpShortcutTokens } from 'jigsaw-md'
+
+editor.translations = {
+  nl: {
+    messages: {
+      save: 'Bewaren',
+      helpBold: 'Gebruik {0} of typ {1}.',
+    },
+  },
+  ar: { direction: 'rtl', messages: { bold: 'عريض' } },
+}
+editor.locale = 'nl-BE'
+
+console.log(englishTranslations.helpBold, helpShortcutTokens.helpBold)
+```
+
+For each message, lookup uses host overrides for the exact locale and then its primary language, the bundled exact locale and primary language, the host's `en` overrides, and finally bundled English. The exported, frozen `englishTranslations` and `dutchTranslations` list all message keys and default templates; `TranslationKey`, `TranslationDictionary`, and `TranslationCatalog` provide TypeScript types. `helpShortcutTokens` lists the fixed shortcut text for numbered help placeholders. Translations are plain text, never HTML. Templates must retain the same placeholder names as the English template; placeholders may be reordered. Unknown keys, blank or non-string translations, incorrect placeholders, invalid locale tags, and invalid directions throw `TypeError` without applying the assignment. Catalog inputs and getters are copied, so later mutations do not change the editor.
+
+Locale and dictionary changes update the UI, accessible labels, and current editor-generated messages immediately without changing the document, history, selection, open dialogs, or input values. Provider-supplied result text and errors are displayed as supplied, not translated. Built-in `image-error` and `export-error` event errors retain their original English messages; the visible alerts are localized. The UI direction is inferred from the locale's script unless the exact or primary-language host dictionary specifies `direction`. UI text outside the editing surface carries its source language for screen readers. The editable content and its accessible label inherit the host element's language and direction; set `lang` and `dir` on `<jigsaw-md>` if needed. Localization is per instance, works with assignments before custom-element registration, and does not use a network service or persist preferences.
 
 ### Specific/custom links
 

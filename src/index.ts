@@ -5,6 +5,7 @@ import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
 import { renderHtmlDocument } from './markdown'
+import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
@@ -13,6 +14,8 @@ import ubuntuRegular from './fonts/ubuntu-regular.woff2?inline'
 export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
+export type { TranslationCatalog, TranslationDictionary, TranslationKey } from './i18n'
+export { englishTranslations, dutchTranslations, helpShortcutTokens } from './i18n'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 export type ExportFormat = 'html' | 'markdown'
@@ -27,31 +30,31 @@ function registerInterfaceFont(doc: Document): void {
   fontDocuments.add(doc)
 }
 
-const controls: { action: EditorAction; label: string; toggle?: boolean }[] = [
-  { action: 'bold', label: 'Bold', toggle: true },
-  { action: 'italic', label: 'Italic', toggle: true },
-  { action: 'strike', label: 'Strikethrough', toggle: true },
-  { action: 'inline-code', label: 'Inline code', toggle: true },
-  { action: 'bullet-list', label: 'Bulleted list', toggle: true },
-  { action: 'ordered-list', label: 'Numbered list', toggle: true },
-  { action: 'quote', label: 'Blockquote', toggle: true },
-  { action: 'code-block', label: 'Code block', toggle: true },
+const controls: { action: EditorAction; label: TranslationKey; toggle?: boolean }[] = [
+  { action: 'bold', label: 'bold', toggle: true },
+  { action: 'italic', label: 'italic', toggle: true },
+  { action: 'strike', label: 'strike', toggle: true },
+  { action: 'inline-code', label: 'inlineCode', toggle: true },
+  { action: 'bullet-list', label: 'bulletList', toggle: true },
+  { action: 'ordered-list', label: 'orderedList', toggle: true },
+  { action: 'quote', label: 'quote', toggle: true },
+  { action: 'code-block', label: 'codeBlock', toggle: true },
 ]
 
-const headingControls: { action: EditorAction; label: string }[] = [
-  { action: 'h1', label: 'Heading 1' },
-  { action: 'h2', label: 'Heading 2' },
-  { action: 'h3', label: 'Heading 3' },
-  { action: 'h4', label: 'Heading 4' },
+const headingControls: { action: EditorAction; label: TranslationKey }[] = [
+  { action: 'h1', label: 'heading1' },
+  { action: 'h2', label: 'heading2' },
+  { action: 'h3', label: 'heading3' },
+  { action: 'h4', label: 'heading4' },
 ]
 
-const tableControls: { action: EditorAction; label: string }[] = [
-  { action: 'table', label: 'Insert table' },
-  { action: 'add-row', label: 'Add table row' },
-  { action: 'delete-row', label: 'Delete table row' },
-  { action: 'add-column', label: 'Add table column' },
-  { action: 'delete-column', label: 'Delete table column' },
-  { action: 'delete-table', label: 'Delete table' },
+const tableControls: { action: EditorAction; label: TranslationKey }[] = [
+  { action: 'table', label: 'insertTable' },
+  { action: 'add-row', label: 'addRow' },
+  { action: 'delete-row', label: 'deleteRow' },
+  { action: 'add-column', label: 'addColumn' },
+  { action: 'delete-column', label: 'deleteColumn' },
+  { action: 'delete-table', label: 'deleteTable' },
 ]
 
 const icons: Record<string, string> = {
@@ -92,6 +95,7 @@ function icon(name: string): string {
 }
 
 export class JigsawMdElement extends HTMLElement {
+  private readonly localization = new Localization()
   private readonly editorNode: HTMLElement
   private readonly toolbar: HTMLElement
   private readonly status: HTMLElement
@@ -109,6 +113,7 @@ export class JigsawMdElement extends HTMLElement {
   private pendingValue = ''
   private imageSelector: ImageSelector | null = null
   private generation = 0
+  private statusError: { kind: 'image'; error: Error } | { kind: 'export'; format: ExportFormat; error: Error } | null = null
 
   constructor() {
     super()
@@ -116,97 +121,101 @@ export class JigsawMdElement extends HTMLElement {
     shadow.innerHTML = `
       <style>${styles}</style>
       <div class="shell">
-        <div class="toolbar" part="toolbar" role="group" aria-label="Formatting toolbar">
+        <div class="toolbar" part="toolbar" role="group" data-i18n-aria="formattingToolbar">
           <div class="menu-wrap brand-wrap">
-            <button type="button" class="menu-trigger brand-trigger" data-menu="brand" aria-label="JigsawMD menu"
-              title="JigsawMD menu" aria-haspopup="menu" aria-expanded="false">
+            <button type="button" class="menu-trigger brand-trigger" data-menu="brand" data-i18n-aria="menu"
+              data-i18n-title="menu" aria-haspopup="menu" aria-expanded="false">
               <img class="brand" src="${frontCrafterLogo}" alt="" width="28" height="28" draggable="false">
             </button>
-            <div class="menu" role="menu" aria-label="JigsawMD" hidden>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span>Settings</span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span>Markdown help</span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span>Download HTML</span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span>Download Markdown</span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
+            <div class="menu" role="menu" data-i18n-aria="brandName" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span data-i18n="settings"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span data-i18n="markdownHelp"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
             </div>
           </div>
-          <div class="toolbar-group" role="group" aria-label="Inline formatting and headings">
+          <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
             ${controls.slice(0, 4).map(({ action, label, toggle }) =>
-              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+              `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
             <div class="menu-wrap">
-              <button type="button" class="menu-trigger" data-menu="heading" aria-label="Heading" title="Heading"
+              <button type="button" class="menu-trigger" data-menu="heading" data-i18n-aria="heading" data-i18n-title="heading"
                 aria-haspopup="menu" aria-expanded="false">${icon('heading')}${icon('chevron')}</button>
-              <div class="menu" role="menu" aria-label="Heading" hidden>
+              <div class="menu" role="menu" data-i18n-aria="heading" hidden>
                 ${headingControls.map(({ action, label }) =>
-                  `<button type="button" role="menuitemcheckbox" tabindex="-1" data-action="${action}" aria-label="${label}" aria-checked="false">${icon(action)}<span>${label}</span></button>`).join('')}
+                  `<button type="button" role="menuitemcheckbox" tabindex="-1" data-action="${action}" data-i18n-aria="${label}" aria-checked="false">${icon(action)}<span data-i18n="${label}"></span></button>`).join('')}
               </div>
             </div>
           </div>
-          <div class="toolbar-group" role="group" aria-label="Lists, tables, and images">
+          <div class="toolbar-group" role="group" data-i18n-aria="listsGroup">
             ${controls.slice(4, 6).map(({ action, label, toggle }) =>
-              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+              `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
             <div class="menu-wrap">
-              <button type="button" class="menu-trigger" data-menu="table" aria-label="Table" title="Table"
+              <button type="button" class="menu-trigger" data-menu="table" data-i18n-aria="table" data-i18n-title="table"
                 aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
-              <div class="menu" role="menu" aria-label="Table" hidden>
+              <div class="menu" role="menu" data-i18n-aria="table" hidden>
                 ${tableControls.map(({ action, label }) =>
-                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" aria-label="${label}">${icon(action)}<span>${label}</span></button>`).join('')}
+                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>`).join('')}
               </div>
             </div>
-            <button type="button" data-action="image" aria-label="Insert image" title="Insert image">${icon('image')}</button>
+            <button type="button" data-action="image" data-i18n-aria="image" data-i18n-title="image">${icon('image')}</button>
           </div>
-          <div class="toolbar-group" role="group" aria-label="Blockquotes, code blocks, and links">
+          <div class="toolbar-group" role="group" data-i18n-aria="blocksGroup">
             ${controls.slice(6).map(({ action, label, toggle }) =>
-              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
-            <button type="button" data-action="link" aria-label="Edit link" title="Edit link">${icon('link')}</button>
+              `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+            <button type="button" data-action="link" data-i18n-aria="link" data-i18n-title="link">${icon('link')}</button>
           </div>
-          <div class="toolbar-group" role="group" aria-label="History">
-            <button type="button" data-action="undo" aria-label="Undo" title="Undo">${icon('undo')}</button>
-            <button type="button" data-action="redo" aria-label="Redo" title="Redo">${icon('redo')}</button>
+          <div class="toolbar-group" role="group" data-i18n-aria="historyGroup">
+            <button type="button" data-action="undo" data-i18n-aria="undo" data-i18n-title="undo">${icon('undo')}</button>
+            <button type="button" data-action="redo" data-i18n-aria="redo" data-i18n-title="redo">${icon('redo')}</button>
           </div>
-          <button type="button" class="submit" data-action="submit" title="Save">Save</button>
+          <button type="button" class="submit" data-action="submit" data-i18n="save" data-i18n-title="save"></button>
         </div>
         <div class="editor" part="editor" contenteditable="true" role="textbox"
-          aria-label="Markdown editor" aria-multiline="true" spellcheck="true"></div>
+          aria-multiline="true" spellcheck="true"></div>
         <p class="status" part="status" role="alert"></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
-      if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck) return
-      this.theme = settings.theme
-      this.editorSpellcheck = settings.spellcheck
+      if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
+      this.settings = settings
       this.dispatchEvent(new CustomEvent<SettingsChangeDetail>('settings-change', {
         bubbles: true, composed: true, detail: this.settings,
       }))
     })
     this.aboutDialog = new AboutDialog()
     this.helpDialog = new HelpDialog(icon, frontCrafterLogo)
-    this.linkDialog = new LinkDialog(() => this.engine)
+    this.linkDialog = new LinkDialog(() => this.engine, this.localization)
     this.imageDialog = new ImageDialog({
+      localization: this.localization,
       getEngine: () => this.engine,
       getSelector: () => this.imageSelector,
       getGeneration: () => this.generation,
       isDisabled: () => this.disabledFeatures.has('image'),
-      clearError: () => { this.status.textContent = '' },
+      clearError: () => this.clearStatus(),
       onStateChange: () => this.updateControls(),
       onError: (error) => {
-        this.status.textContent = error.message
+        this.statusError = { kind: 'image', error }
+        this.updateStatus()
         this.dispatchEvent(new CustomEvent<ImageErrorDetail>('image-error', {
           bubbles: true, composed: true, detail: { error },
         }))
       },
     })
     shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element)
+    this.updateLocalization()
   }
 
   connectedCallback(): void {
     if (this.engine) return
     registerInterfaceFont(this.ownerDocument)
+    this.upgradeProperty('translations')
     this.upgradeProperty('value')
     this.upgradeProperty('selectImage')
     this.upgradeProperty('settings')
+    this.upgradeProperty('locale')
     this.upgradeProperty('theme')
     this.upgradeProperty('editorSpellcheck')
     this.listeners = new AbortController()
@@ -287,7 +296,7 @@ export class JigsawMdElement extends HTMLElement {
       if (dialogButton) {
         const entry = menus.find((item) => item.menu.contains(dialogButton))!
         setMenu(entry, false, 'trigger')
-        if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings)
+        if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings, this.localization.availableLocales)
         else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
         else this.aboutDialog.open()
         return
@@ -339,9 +348,17 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
-    if (name === 'value') {
+    if (name === 'translations') {
+      const value = this.translations
+      Reflect.deleteProperty(this, name)
+      this.translations = value
+    } else if (name === 'locale') {
+      const value = this.locale
+      Reflect.deleteProperty(this, name)
+      this.locale = value
+    } else if (name === 'value') {
       const value = this.value
       Reflect.deleteProperty(this, name)
       this.value = value
@@ -365,6 +382,17 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   get value(): string { return this.getMarkdown() }
+
+  get locale(): string { return this.localization.locale }
+  set locale(value: string) {
+    this.settings = { locale: value }
+  }
+
+  get translations(): TranslationCatalog { return this.localization.translations }
+  set translations(value: TranslationCatalog) {
+    this.localization.translations = value
+    this.updateLocalization()
+  }
 
   set value(markdown: string) {
     if (typeof markdown !== 'string') throw new TypeError('JigsawMD value must be a string.')
@@ -395,12 +423,16 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   get settings(): EditorSettings {
-    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures] }
+    return this.currentSettings()
+  }
+
+  private currentSettings(): EditorSettings {
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale }
   }
 
   set settings(value: Partial<EditorSettings>) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
-    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures'].includes(key))) {
+    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale'].includes(key))) {
       throw new TypeError('settings contains an unknown property.')
     }
     if ('theme' in value && value.theme !== 'system' && value.theme !== 'light' && value.theme !== 'dark') {
@@ -411,15 +443,19 @@ export class JigsawMdElement extends HTMLElement {
         Array.from(value.disabledFeatures).some((feature) => !features.includes(feature)))) {
       throw new TypeError('disabledFeatures must be an array of supported feature identifiers.')
     }
+    const locale = 'locale' in value ? canonicalLocale(value.locale) : this.localization.locale
+    const localeChanged = locale !== this.localization.locale
     const disabled = 'disabledFeatures' in value ? new Set(value.disabledFeatures) : this.disabledFeatures
     if (disabled.has('link') && !this.disabledFeatures.has('link')) this.linkDialog.close()
     if (disabled.has('image') && !this.disabledFeatures.has('image')) this.imageDialog.close()
     this.themeValue = value.theme ?? this.themeValue
     this.spellcheckValue = value.spellcheck ?? this.spellcheckValue
     this.disabledFeatures = disabled
+    this.localization.locale = locale
     this.editorNode.spellcheck = this.spellcheckValue
     if (this.isConnected) this.updateTheme()
-    this.settingsDialog.update(this.settings)
+    if (localeChanged) this.updateLocalization()
+    else this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateControls()
   }
 
@@ -436,6 +472,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private updateControls(): void {
     if (!this.engine) return
+    this.updateTaskLabels()
     for (const button of this.toolbar.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
       const action = button.dataset.action!
       if (button.hasAttribute('aria-pressed')) {
@@ -479,10 +516,13 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private download(format: ExportFormat): void {
-    this.status.textContent = ''
+    this.clearStatus()
     try {
       const markdown = this.getMarkdown()
-      const contents = format === 'html' ? renderHtmlDocument(markdown, this.ownerDocument) : markdown
+      const contents = format === 'html' ? renderHtmlDocument(markdown, this.ownerDocument, {
+        title: this.localization.text('documentTitle'),
+        taskLabel: this.localization.resolve('taskComplete'),
+      }) : markdown
       const mime = format === 'html' ? 'text/html' : 'text/markdown'
       const url = URL.createObjectURL(new Blob([contents], { type: `${mime};charset=utf-8` }))
       try {
@@ -496,12 +536,59 @@ export class JigsawMdElement extends HTMLElement {
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
     } catch (cause) {
-      const error = cause instanceof Error ? cause : new Error('Unable to prepare the download.', { cause })
-      this.status.textContent = `Unable to download ${format === 'html' ? 'HTML' : 'Markdown'}: ${error.message}`
+      const error = cause instanceof Error ? cause : new LocalizedError('errorDownloadPrepare', { cause })
+      this.statusError = { kind: 'export', format, error }
+      this.updateStatus()
       this.dispatchEvent(new CustomEvent<ExportErrorDetail>('export-error', {
         bubbles: true, composed: true, detail: { format, error },
       }))
     }
+  }
+
+  private clearStatus(): void {
+    this.statusError = null
+    this.updateStatus()
+  }
+
+  private updateStatus(): void {
+    if (!this.statusError) {
+      this.status.textContent = ''
+      this.status.lang = this.localization.locale
+      return
+    }
+    const { error } = this.statusError
+    if (this.statusError.kind === 'image') {
+      this.status.lang = error instanceof LocalizedError || error instanceof LocalizedTypeError
+        ? this.localization.resolve(error.key).language : this.localization.locale
+      this.status.textContent = this.localization.error(error)
+    } else {
+      const key = this.statusError.format === 'html' ? 'errorDownloadHtml' : 'errorDownloadMarkdown'
+      this.status.lang = this.localization.resolve(key).language
+      this.status.textContent = this.localization.text(key, { detail: this.localization.error(error) })
+    }
+  }
+
+  private updateTaskLabels(): void {
+    const label = this.localization.resolve('taskComplete')
+    for (const input of this.editorNode.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+      if (input.getAttribute('aria-label') !== label.text) input.setAttribute('aria-label', label.text)
+      if (input.lang !== label.language) input.lang = label.language
+    }
+  }
+
+  private updateLocalization(): void {
+    for (const element of [this.toolbar, this.status, this.linkDialog.element, this.imageDialog.element,
+      this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element]) {
+      element.lang = this.localization.locale
+      element.dir = this.localization.direction
+      localizeTree(element, this.localization)
+    }
+    this.editorNode.setAttribute('aria-label', this.localization.text('markdownEditor'))
+    this.updateTaskLabels()
+    this.linkDialog.updateLocalization()
+    this.imageDialog.updateLocalization()
+    this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
+    this.updateStatus()
   }
 }
 

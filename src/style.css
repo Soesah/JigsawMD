@@ -77,25 +77,26 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
 .toolbar .brand { display: block; width: 28px; height: 28px; flex: none; }
 .toolbar .brand-trigger { padding: 2px; }
-.toolbar .brand-wrap { display: flex; margin-left: 0; margin-right: 6px; }
+.toolbar .brand-wrap { display: flex; margin-inline-start: 0; margin-inline-end: 6px; }
 .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; }
-.toolbar-group + .toolbar-group { border-left: 1px solid var(--border-subtle); margin-left: 4px; padding-left: 6px; }
+.toolbar-group + .toolbar-group { border-inline-start: 1px solid var(--border-subtle); margin-inline-start: 4px; padding-inline-start: 6px; }
 .menu-wrap { position: relative; }
 .toolbar .menu-trigger { gap: 2px; }
 .toolbar .menu-trigger svg + svg { width: 12px; height: 12px; }
 .menu {
-  position: absolute; z-index: 10; top: 100%; left: 0; min-width: 190px; margin-top: 2px; padding: 4px;
+  position: absolute; z-index: 10; top: 100%; inset-inline-start: 0; min-width: min(190px, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem); margin-top: 2px; padding: 4px;
   border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
 }
 .menu[hidden] { display: none; }
-.toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; white-space: nowrap; text-align: left; }
+.toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; text-align: start; overflow-wrap: anywhere; }
 .toolbar .menu [aria-checked="true"] { background: var(--selected); }
 .toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, .editor:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.submit { margin-left: auto; gap: 4px; }
+.submit { margin-inline-start: auto; gap: 4px; }
 .submit, dialog .buttons button[type="submit"] { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
 .submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
 .submit:disabled, dialog .buttons button[type="submit"]:disabled {
@@ -139,14 +140,14 @@ dialog .help-section { margin: 0 0 18px; }
 dialog .help-section h4 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle); font-size: 1em; }
 dialog .help-section dl { display: grid; gap: 12px; margin: 0; }
 dialog .help-entry dt { display: flex; align-items: center; gap: 8px; font-weight: bold; }
-dialog .help-entry dd { margin: 3px 0 0 40px; }
+dialog .help-entry dd { margin: 3px 0 0; margin-inline-start: 40px; }
 dialog .help-body code { padding: 1px 3px; border-radius: 3px; color: var(--foreground); background: var(--muted-surface); font-family: ui-monospace, monospace; font-size: .9em; }
 dialog .help-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 2px; min-width: 32px; height: 32px; padding: 4px 6px; border: 1px solid var(--border-subtle); border-radius: 5px; background: var(--surface); font-weight: normal; }
 dialog .help-button svg { display: block; width: 18px; height: 18px; }
 dialog .help-button svg + svg { width: 12px; height: 12px; }
 dialog .help-button img { display: block; width: 28px; height: 28px; }
 dialog .help-save { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
-@media (max-width: 240px) { dialog .help-entry dd { margin-left: 0; } }
+@media (max-width: 240px) { dialog .help-entry dd { margin-inline-start: 0; } }
 a { color: var(--accent); }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 dialog .buttons button { border-color: var(--border); }
@@ -162,4 +163,4 @@ dialog [hidden] { display: none; }
 #link-specific-panel:not([hidden]), #image-specific-panel:not([hidden]) { display: grid; gap: 10px; }
 .link-search-status, .image-search-status, .image-upload-hint { margin: 0; }
 .link-results, .image-results { list-style: none; margin: 0; padding: 0; max-height: 12rem; overflow: auto; }
-.link-results button, .image-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.link-results button, .image-results button { width: 100%; text-align: start; overflow-wrap: anywhere; }

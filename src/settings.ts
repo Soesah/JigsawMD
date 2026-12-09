@@ -6,7 +6,7 @@ export const features = [
   'blockquote', 'code-block', 'link', 'image', 'table',
 ] as const
 export type EditorFeature = typeof features[number]
-export type EditorSettings = { theme: Theme; spellcheck: boolean; disabledFeatures: EditorFeature[] }
+export type EditorSettings = { theme: Theme; spellcheck: boolean; disabledFeatures: EditorFeature[]; locale: string }
 export type SettingsChangeDetail = EditorSettings
 
 const actionFeatures: Record<EditorAction | 'link' | 'image', EditorFeature> = {

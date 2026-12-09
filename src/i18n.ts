@@ -1,0 +1,486 @@
+const english = Object.freeze({
+  formattingToolbar: 'Formatting toolbar',
+  brandName: 'JigsawMD',
+  menu: 'JigsawMD menu',
+  settings: 'Settings',
+  markdownHelp: 'Markdown help',
+  downloadHtml: 'Download HTML',
+  downloadMarkdown: 'Download Markdown',
+  about: 'About',
+  inlineGroup: 'Inline formatting and headings',
+  listsGroup: 'Lists, tables, and images',
+  blocksGroup: 'Blockquotes, code blocks, and links',
+  historyGroup: 'History',
+  bold: 'Bold',
+  italic: 'Italic',
+  strike: 'Strikethrough',
+  inlineCode: 'Inline code',
+  heading: 'Heading',
+  heading1: 'Heading 1',
+  heading2: 'Heading 2',
+  heading3: 'Heading 3',
+  heading4: 'Heading 4',
+  bulletList: 'Bulleted list',
+  orderedList: 'Numbered list',
+  table: 'Table',
+  insertTable: 'Insert table',
+  addRow: 'Add table row',
+  deleteRow: 'Delete table row',
+  addColumn: 'Add table column',
+  deleteColumn: 'Delete table column',
+  deleteTable: 'Delete table',
+  image: 'Insert image',
+  quote: 'Blockquote',
+  codeBlock: 'Code block',
+  link: 'Edit link',
+  undo: 'Undo',
+  redo: 'Redo',
+  save: 'Save',
+  markdownEditor: 'Markdown editor',
+  taskComplete: 'Task complete',
+  closeDialog: 'Close dialog',
+  appearance: 'Appearance',
+  language: 'Language',
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+  spellcheck: 'Enable spellcheck',
+  aboutTitle: 'About JigsawMD',
+  frontCrafter: 'Front Crafter',
+  createdBy: 'Created by Front Crafter · Carl Giesberts',
+  version: 'Version',
+  githubLink: 'JigsawMD on GitHub',
+  helpGuide: 'Markdown guide',
+  helpIntro: 'Place the caret or select text, then choose a toolbar action. Disabled actions are unavailable in the current context or configuration.',
+  helpMenu: 'Menu',
+  helpFormatting: 'Text formatting',
+  helpLists: 'Lists, tables, and images',
+  helpBlocks: 'Blocks and links',
+  helpHistory: 'History and saving',
+  helpBrand: 'Open Settings, Markdown help, About, or the download actions.',
+  helpDownloadHtml: 'Download the current document as a standalone HTML file.',
+  helpDownloadMarkdown: 'Download the current document as a Markdown file.',
+  helpBold: 'Toggle bold. Use {0} or type {1}.',
+  helpItalic: 'Toggle italic. Use {0} or type {1}.',
+  helpStrike: 'Toggle strikethrough, or type {0}.',
+  helpInlineCode: 'Toggle inline code, or type {0}.',
+  helpHeading: 'Choose Heading 1–4 to apply or toggle a heading. At the start of a paragraph, type 1–6 {0} characters and a {1}.',
+  helpBulletList: 'Toggle a bulleted list. At the start of a paragraph, type {0}, {1}, or {2} and a {3}.',
+  helpOrderedList: 'Toggle a numbered list. At the start of a paragraph, type a number followed by {0} and a {1}.',
+  helpTable: 'Insert a table, or use its menu to add or delete rows and columns or delete the table. Row and column actions require a table selection. {0} and {1} move between cells.',
+  helpImage: 'Choose or upload an image if configured, or select a specific image when available. Edit its alt text and apply; select an existing image to edit it.',
+  helpQuote: 'Toggle a blockquote. At the start of a paragraph, type {0} and a {1}.',
+  helpCodeBlock: 'Toggle a code block. At the start of a paragraph, type {0} or {1} and a {2}.',
+  helpLink: 'Enter a URL and link text, or choose a specific link when available. Apply the link, or remove an existing link.',
+  helpUndo: 'Undo an edit with the button or {0}.',
+  helpRedo: 'Redo an edit with the button, {0}, or {1}.',
+  helpSave: 'Send the current Markdown to the surrounding application. {0} also sends it.',
+  helpKeys: 'In menus, use {0}, {1}, {2}, {3}, and {4}. {5} also closes dialogs.',
+  linkSource: 'Link source',
+  imageSource: 'Image source',
+  standard: 'Standard',
+  specific: 'Specific',
+  linkHint: 'Enter a link below.',
+  searchLinks: 'Search specific links',
+  foundLinks: 'Found links',
+  linkText: 'Link text',
+  linkUrl: 'Link URL',
+  applyLink: 'Apply link',
+  removeLink: 'Remove link',
+  editImage: 'Edit image',
+  chooseImage: 'Choose or upload image',
+  uploadHint: 'Image upload is not configured.',
+  searchImages: 'Search specific images',
+  foundImages: 'Found images',
+  altText: 'Alt text',
+  imageUrl: 'Image URL',
+  applyImage: 'Apply image',
+  searchingLinks: 'Searching links...',
+  noLinks: 'No links found.',
+  oneLink: '1 link found.',
+  manyLinks: '{count} links found.',
+  searchingImages: 'Searching images...',
+  noImages: 'No images found.',
+  oneImage: '1 image found.',
+  manyImages: '{count} images found.',
+  errorLinkUrl: 'Enter a valid http, https, mailto, tel, or relative URL.',
+  errorLinkRequired: 'Enter a link URL.',
+  errorLinkBlock: 'Select text within a single block to create a link.',
+  errorLinkDisabled: 'Link insertion is disabled.',
+  errorImageUrl: 'The image callback returned an invalid URL.',
+  errorImagePosition: 'The image insertion position is no longer available.',
+  errorImageDisabled: 'Image insertion is disabled.',
+  errorLinkAvailability: 'The link availability response must be a boolean.',
+  errorLinkNoProvider: 'No specific link search provider responded.',
+  errorLinkResponse: 'The link search response must be a list of links with text and url strings.',
+  errorLinkLoad: 'Unable to load specific links.',
+  errorLinkSearch: 'Unable to search specific links.',
+  errorLinkInsert: 'Unable to insert the link.',
+  errorImageStale: 'The document changed before the image was ready.',
+  errorImageAvailability: 'The image availability response must be a boolean.',
+  errorImageNoProvider: 'No specific image search provider responded.',
+  errorImageResponse: 'The image search response must be a list of images with alt and url strings.',
+  errorImageSearchUrl: 'The image search provider returned an invalid URL.',
+  errorImageCallback: 'The image callback must return a URL or null.',
+  errorImageLoad: 'Unable to load specific images.',
+  errorImageSearch: 'Unable to search specific images.',
+  errorImageSelection: 'Image selection failed.',
+  errorDownloadPrepare: 'Unable to prepare the download.',
+  errorDownloadHtml: 'Unable to download HTML: {detail}',
+  errorDownloadMarkdown: 'Unable to download Markdown: {detail}',
+  documentTitle: 'Document',
+} as const)
+
+export type TranslationKey = keyof typeof english
+export type TranslationDictionary = {
+  direction?: 'ltr' | 'rtl'
+  messages?: Partial<Record<TranslationKey, string>>
+}
+export type TranslationCatalog = Record<string, TranslationDictionary>
+
+const dutch: Readonly<Record<TranslationKey, string>> = Object.freeze({
+  formattingToolbar: 'Opmaakwerkbalk',
+  brandName: 'JigsawMD',
+  menu: 'JigsawMD-menu',
+  settings: 'Instellingen',
+  markdownHelp: 'Markdown-hulp',
+  downloadHtml: 'HTML downloaden',
+  downloadMarkdown: 'Markdown downloaden',
+  about: 'Over',
+  inlineGroup: 'Tekstopmaak en koppen',
+  listsGroup: 'Lijsten, tabellen en afbeeldingen',
+  blocksGroup: 'Citaten, codeblokken en links',
+  historyGroup: 'Geschiedenis',
+  bold: 'Vet',
+  italic: 'Cursief',
+  strike: 'Doorhalen',
+  inlineCode: 'Inlinecode',
+  heading: 'Kop',
+  heading1: 'Kop 1',
+  heading2: 'Kop 2',
+  heading3: 'Kop 3',
+  heading4: 'Kop 4',
+  bulletList: 'Opsomming',
+  orderedList: 'Genummerde lijst',
+  table: 'Tabel',
+  insertTable: 'Tabel invoegen',
+  addRow: 'Tabelrij toevoegen',
+  deleteRow: 'Tabelrij verwijderen',
+  addColumn: 'Tabelkolom toevoegen',
+  deleteColumn: 'Tabelkolom verwijderen',
+  deleteTable: 'Tabel verwijderen',
+  image: 'Afbeelding invoegen',
+  quote: 'Citaat',
+  codeBlock: 'Codeblok',
+  link: 'Link bewerken',
+  undo: 'Ongedaan maken',
+  redo: 'Opnieuw',
+  save: 'Opslaan',
+  markdownEditor: 'Markdown-editor',
+  taskComplete: 'Taak voltooid',
+  closeDialog: 'Dialoogvenster sluiten',
+  appearance: 'Weergave',
+  language: 'Taal',
+  system: 'Systeem',
+  light: 'Licht',
+  dark: 'Donker',
+  spellcheck: 'Spellingcontrole inschakelen',
+  aboutTitle: 'Over JigsawMD',
+  frontCrafter: 'Front Crafter',
+  createdBy: 'Gemaakt door Front Crafter · Carl Giesberts',
+  version: 'Versie',
+  githubLink: 'JigsawMD op GitHub',
+  helpGuide: 'Markdown-handleiding',
+  helpIntro: 'Plaats de cursor of selecteer tekst en kies een actie op de werkbalk. Uitgeschakelde acties zijn niet beschikbaar in de huidige context of configuratie.',
+  helpMenu: 'Menu',
+  helpFormatting: 'Tekstopmaak',
+  helpLists: 'Lijsten, tabellen en afbeeldingen',
+  helpBlocks: 'Blokken en links',
+  helpHistory: 'Geschiedenis en opslaan',
+  helpBrand: 'Open Instellingen, Markdown-hulp, Over of de downloadacties.',
+  helpDownloadHtml: 'Download het huidige document als zelfstandig HTML-bestand.',
+  helpDownloadMarkdown: 'Download het huidige document als Markdown-bestand.',
+  helpBold: 'Schakel vet in of uit. Gebruik {0} of typ {1}.',
+  helpItalic: 'Schakel cursief in of uit. Gebruik {0} of typ {1}.',
+  helpStrike: 'Schakel doorhalen in of uit, of typ {0}.',
+  helpInlineCode: 'Schakel inlinecode in of uit, of typ {0}.',
+  helpHeading: 'Kies Kop 1–4 om een kop toe te passen of uit te schakelen. Typ aan het begin van een alinea 1–6 {0}-tekens en een {1}.',
+  helpBulletList: 'Schakel een opsomming in of uit. Typ aan het begin van een alinea {0}, {1} of {2} en een {3}.',
+  helpOrderedList: 'Schakel een genummerde lijst in of uit. Typ aan het begin van een alinea een getal gevolgd door {0} en een {1}.',
+  helpTable: 'Voeg een tabel in of gebruik het menu om rijen en kolommen toe te voegen of te verwijderen, of de tabel te verwijderen. Selecteer een tabel voor rij- en kolomacties. Met {0} en {1} verplaats je tussen cellen.',
+  helpImage: 'Kies of upload een afbeelding als dit is ingesteld, of selecteer een specifieke afbeelding indien beschikbaar. Bewerk de alt-tekst en pas toe; selecteer een bestaande afbeelding om die te bewerken.',
+  helpQuote: 'Schakel een citaat in of uit. Typ aan het begin van een alinea {0} en een {1}.',
+  helpCodeBlock: 'Schakel een codeblok in of uit. Typ aan het begin van een alinea {0} of {1} en een {2}.',
+  helpLink: 'Voer een URL en linktekst in, of kies een specifieke link indien beschikbaar. Pas de link toe of verwijder een bestaande link.',
+  helpUndo: 'Maak een bewerking ongedaan met de knop of {0}.',
+  helpRedo: 'Herhaal een bewerking met de knop, {0} of {1}.',
+  helpSave: 'Stuur de huidige Markdown naar de omringende applicatie. Met {0} wordt deze ook verstuurd.',
+  helpKeys: 'Gebruik in menu’s {0}, {1}, {2}, {3} en {4}. Met {5} sluit je ook dialoogvensters.',
+  linkSource: 'Linkbron',
+  imageSource: 'Afbeeldingsbron',
+  standard: 'Standaard',
+  specific: 'Specifiek',
+  linkHint: 'Voer hieronder een link in.',
+  searchLinks: 'Specifieke links zoeken',
+  foundLinks: 'Gevonden links',
+  linkText: 'Linktekst',
+  linkUrl: 'Link-URL',
+  applyLink: 'Link toepassen',
+  removeLink: 'Link verwijderen',
+  editImage: 'Afbeelding bewerken',
+  chooseImage: 'Afbeelding kiezen of uploaden',
+  uploadHint: 'Afbeeldingen uploaden is niet ingesteld.',
+  searchImages: 'Specifieke afbeeldingen zoeken',
+  foundImages: 'Gevonden afbeeldingen',
+  altText: 'Alt-tekst',
+  imageUrl: 'Afbeeldings-URL',
+  applyImage: 'Afbeelding toepassen',
+  searchingLinks: 'Links zoeken...',
+  noLinks: 'Geen links gevonden.',
+  oneLink: '1 link gevonden.',
+  manyLinks: '{count} links gevonden.',
+  searchingImages: 'Afbeeldingen zoeken...',
+  noImages: 'Geen afbeeldingen gevonden.',
+  oneImage: '1 afbeelding gevonden.',
+  manyImages: '{count} afbeeldingen gevonden.',
+  errorLinkUrl: 'Voer een geldige http-, https-, mailto-, tel- of relatieve URL in.',
+  errorLinkRequired: 'Voer een link-URL in.',
+  errorLinkBlock: 'Selecteer tekst binnen één blok om een link te maken.',
+  errorLinkDisabled: 'Links invoegen is uitgeschakeld.',
+  errorImageUrl: 'De afbeeldingscallback heeft een ongeldige URL opgegeven.',
+  errorImagePosition: 'De invoegpositie van de afbeelding is niet meer beschikbaar.',
+  errorImageDisabled: 'Afbeeldingen invoegen is uitgeschakeld.',
+  errorLinkAvailability: 'Het antwoord over de beschikbaarheid van links moet een boolean zijn.',
+  errorLinkNoProvider: 'Geen aanbieder voor specifieke links heeft geantwoord.',
+  errorLinkResponse: 'Het zoekresultaat moet een lijst van links met text- en url-strings zijn.',
+  errorLinkLoad: 'Specifieke links konden niet worden geladen.',
+  errorLinkSearch: 'Specifieke links konden niet worden gezocht.',
+  errorLinkInsert: 'De link kon niet worden ingevoegd.',
+  errorImageStale: 'Het document is gewijzigd voordat de afbeelding klaar was.',
+  errorImageAvailability: 'Het antwoord over de beschikbaarheid van afbeeldingen moet een boolean zijn.',
+  errorImageNoProvider: 'Geen aanbieder voor specifieke afbeeldingen heeft geantwoord.',
+  errorImageResponse: 'Het zoekresultaat moet een lijst van afbeeldingen met alt- en url-strings zijn.',
+  errorImageSearchUrl: 'De aanbieder van afbeeldingen heeft een ongeldige URL opgegeven.',
+  errorImageCallback: 'De afbeeldingscallback moet een URL of null teruggeven.',
+  errorImageLoad: 'Specifieke afbeeldingen konden niet worden geladen.',
+  errorImageSearch: 'Specifieke afbeeldingen konden niet worden gezocht.',
+  errorImageSelection: 'De afbeelding kon niet worden gekozen.',
+  errorDownloadPrepare: 'De download kon niet worden voorbereid.',
+  errorDownloadHtml: 'HTML downloaden is mislukt: {detail}',
+  errorDownloadMarkdown: 'Markdown downloaden is mislukt: {detail}',
+  documentTitle: 'Document',
+})
+
+export { english as englishTranslations, dutch as dutchTranslations }
+
+const codeTokens: Readonly<Partial<Record<TranslationKey, readonly string[]>>> = {
+  helpBold: ['Ctrl/Cmd+B', '**bold**'],
+  helpItalic: ['Ctrl/Cmd+I', '*italic*'],
+  helpStrike: ['~~strikethrough~~'],
+  helpInlineCode: ['`code`'],
+  helpHeading: ['#', 'space'],
+  helpBulletList: ['-', '+', '*', 'space'],
+  helpOrderedList: ['.', 'space'],
+  helpTable: ['Tab', 'Shift+Tab'],
+  helpQuote: ['>', 'space'],
+  helpCodeBlock: ['```', '~~~', 'space'],
+  helpUndo: ['Ctrl/Cmd+Z'],
+  helpRedo: ['Ctrl/Cmd+Shift+Z', 'Ctrl+Y'],
+  helpSave: ['Ctrl/Cmd+Enter'],
+  helpKeys: ['Arrow keys', 'Home', 'End', 'Enter', 'Escape', 'Escape'],
+}
+for (const tokens of Object.values(codeTokens)) Object.freeze(tokens)
+Object.freeze(codeTokens)
+export { codeTokens as helpShortcutTokens }
+
+export function canonicalLocale(value: unknown): string {
+  if (typeof value !== 'string' || value !== value.trim() || !value) throw new TypeError('locale must be a valid BCP 47 language tag.')
+  try {
+    return Intl.getCanonicalLocales(value)[0]
+  } catch {
+    throw new TypeError('locale must be a valid BCP 47 language tag.')
+  }
+}
+
+function placeholders(value: string): string {
+  return [...new Set([...value.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((match) => match[1]))].sort().join(',')
+}
+
+function isTranslationKey(key: string): key is TranslationKey {
+  return Object.hasOwn(english, key)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Object.prototype.toString.call(value) === '[object Object]'
+}
+
+function copyCatalog(value: TranslationCatalog): TranslationCatalog {
+  return Object.fromEntries(Object.entries(value).map(([locale, dictionary]) => [
+    locale, { ...dictionary, messages: { ...dictionary.messages } },
+  ]))
+}
+
+const rtlScripts = new Set([
+  'Adlm', 'Arab', 'Aran', 'Armi', 'Avst', 'Chrs', 'Elym', 'Hatr', 'Hebr', 'Hung', 'Khar', 'Lydi',
+  'Mand', 'Mani', 'Mend', 'Merc', 'Mero', 'Narb', 'Nbat', 'Nkoo', 'Orkh', 'Ougr', 'Palm',
+  'Phli', 'Phlp', 'Phnx', 'Prti', 'Rohg', 'Samr', 'Sarb', 'Sogd', 'Sogo', 'Syrc', 'Thaa', 'Yezi',
+])
+
+export class Localization {
+  private currentLocale = 'en'
+  private catalog: TranslationCatalog = {}
+
+  get locale(): string { return this.currentLocale }
+  set locale(value: string) { this.currentLocale = canonicalLocale(value) }
+
+  get availableLocales(): string[] {
+    return [...new Set(['en', 'nl', ...Object.keys(this.catalog), this.locale])]
+  }
+
+  get translations(): TranslationCatalog { return copyCatalog(this.catalog) }
+  set translations(value: TranslationCatalog) {
+    if (!isRecord(value)) throw new TypeError('translations must be an object.')
+    const catalog: TranslationCatalog = Object.create(null)
+    for (const [name, dictionary] of Object.entries(value)) {
+      const locale = canonicalLocale(name)
+      if (Object.hasOwn(catalog, locale)) throw new TypeError(`Duplicate translation locale: ${locale}.`)
+      if (!isRecord(dictionary) ||
+          Object.keys(dictionary).some((key) => key !== 'direction' && key !== 'messages')) {
+        throw new TypeError(`Invalid translation dictionary for ${locale}.`)
+      }
+      if (dictionary.direction !== undefined && dictionary.direction !== 'ltr' && dictionary.direction !== 'rtl') {
+        throw new TypeError(`Invalid text direction for ${locale}.`)
+      }
+      const messages = dictionary.messages === undefined ? {} : dictionary.messages
+      if (!isRecord(messages)) throw new TypeError(`Invalid translation messages for ${locale}.`)
+      for (const [key, text] of Object.entries(messages)) {
+        if (!isTranslationKey(key)) throw new TypeError(`Unknown translation key: ${key}.`)
+        if (typeof text !== 'string' || !text.trim() ||
+            placeholders(text) !== placeholders(english[key])) {
+          throw new TypeError(`Invalid translation or placeholders for ${key}.`)
+        }
+      }
+      catalog[locale] = { direction: dictionary.direction, messages: { ...messages } }
+    }
+    this.catalog = catalog
+  }
+
+  get direction(): 'ltr' | 'rtl' {
+    const locale = new Intl.Locale(this.locale)
+    const language = locale.language
+    const explicit = this.catalog[this.locale]?.direction ?? this.catalog[language]?.direction
+    if (explicit) return explicit
+    const script = locale.maximize().script
+    return script && rtlScripts.has(script) ? 'rtl' : 'ltr'
+  }
+
+  resolve(key: TranslationKey): { text: string; language: string } {
+    const language = new Intl.Locale(this.locale).language
+    const bundled: Record<string, Partial<Record<TranslationKey, string>>> = { en: english, nl: dutch }
+    for (const [name, messages] of [
+      [this.locale, this.catalog[this.locale]?.messages],
+      [language, this.catalog[language]?.messages],
+      [this.locale, bundled[this.locale]],
+      [language, bundled[language]],
+      ['en', this.catalog.en?.messages],
+      ['en', english],
+    ] as const) {
+      const text = messages?.[key]
+      if (text !== undefined) return { text, language: name }
+    }
+    throw new Error(`Missing English translation: ${key}.`)
+  }
+
+  text(key: TranslationKey, values: Record<string, string | number> = {}): string {
+    return this.resolve(key).text.replace(/\{([a-zA-Z0-9_]+)\}/g, (token, name: string) =>
+      Object.hasOwn(values, name) ? String(values[name]) : token)
+  }
+
+  error(error: Error): string {
+    return error instanceof LocalizedError || error instanceof LocalizedTypeError ? this.text(error.key) : error.message
+  }
+}
+
+export class LocalizedError extends Error {
+  constructor(readonly key: TranslationKey, options?: ErrorOptions) {
+    super(english[key], options)
+  }
+}
+
+export class LocalizedTypeError extends TypeError {
+  constructor(readonly key: TranslationKey, options?: ErrorOptions) {
+    super(english[key], options)
+  }
+}
+
+export class MessageSlot {
+  private value: { key: TranslationKey; values: Record<string, string | number> } | { error: Error } | null = null
+
+  constructor(private readonly element: HTMLElement, private readonly localization: Localization) {}
+
+  set(key: TranslationKey, values: Record<string, string | number> = {}): void {
+    this.value = { key, values }
+    this.refresh()
+  }
+
+  setError(error: Error): void {
+    this.value = { error }
+    this.refresh()
+  }
+
+  clear(): void {
+    this.value = null
+    this.refresh()
+  }
+
+  refresh(): void {
+    if (!this.value) {
+      this.element.textContent = ''
+      this.element.removeAttribute('lang')
+    } else if ('key' in this.value) {
+      this.element.lang = this.localization.resolve(this.value.key).language
+      this.element.textContent = this.localization.text(this.value.key, this.value.values)
+    } else {
+      const { error } = this.value
+      if (error instanceof LocalizedError || error instanceof LocalizedTypeError) {
+        this.element.lang = this.localization.resolve(error.key).language
+      } else this.element.removeAttribute('lang')
+      this.element.textContent = this.localization.error(error)
+    }
+  }
+}
+
+export function localizeTree(root: ParentNode, localization: Localization): void {
+  const selector = '[data-i18n], [data-i18n-aria], [data-i18n-title], [data-i18n-alt], [data-i18n-code]'
+  const elements = [...root.querySelectorAll<HTMLElement>(selector)]
+  if (root instanceof HTMLElement && root.matches(selector)) elements.unshift(root)
+  for (const element of elements) {
+    for (const [attribute, target] of [
+      ['data-i18n', 'text'], ['data-i18n-aria', 'aria-label'],
+      ['data-i18n-title', 'title'], ['data-i18n-alt', 'alt'], ['data-i18n-code', 'code'],
+    ] as const) {
+      const key = element.getAttribute(attribute)
+      if (!key) continue
+      if (!isTranslationKey(key)) throw new Error(`Unknown translation key: ${key}.`)
+      const message = localization.resolve(key)
+      element.lang = message.language
+      if (target === 'text') element.textContent = message.text
+      else if (target === 'code') {
+        const tokens = codeTokens[key]
+        if (!tokens) throw new Error(`Missing shortcut tokens for ${key}.`)
+        const fragment = element.ownerDocument.createDocumentFragment()
+        let last = 0
+        for (const match of message.text.matchAll(/\{(\d+)\}/g)) {
+          fragment.append(element.ownerDocument.createTextNode(message.text.slice(last, match.index)))
+          const code = element.ownerDocument.createElement('code')
+          code.dir = 'ltr'
+          code.textContent = tokens[Number(match[1])]
+          fragment.append(code)
+          last = match.index! + match[0].length
+        }
+        fragment.append(element.ownerDocument.createTextNode(message.text.slice(last)))
+        element.replaceChildren(fragment)
+      } else element.setAttribute(target, message.text)
+    }
+  }
+}

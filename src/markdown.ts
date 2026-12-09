@@ -120,8 +120,11 @@ export function renderMarkdown(markdown: string): DocumentFragment {
   return cleanHtml(String(markdownToHtml.processSync(markdown)))
 }
 
-export function renderHtmlDocument(markdown: string, ownerDocument: Document): string {
-  const doc = ownerDocument.implementation.createHTMLDocument('Document')
+export function renderHtmlDocument(markdown: string, ownerDocument: Document, options: {
+  title: string
+  taskLabel: { text: string; language: string }
+}): string {
+  const doc = ownerDocument.implementation.createHTMLDocument(options.title)
   const meta = doc.createElement('meta')
   meta.setAttribute('charset', 'utf-8')
   doc.head.prepend(meta)
@@ -129,6 +132,8 @@ export function renderHtmlDocument(markdown: string, ownerDocument: Document): s
   for (const checkbox of doc.body.querySelectorAll('input[type="checkbox"]')) {
     checkbox.removeAttribute('contenteditable')
     checkbox.setAttribute('disabled', '')
+    checkbox.setAttribute('aria-label', options.taskLabel.text)
+    checkbox.setAttribute('lang', options.taskLabel.language)
   }
   return `<!doctype html>\n${doc.documentElement.outerHTML}\n`
 }

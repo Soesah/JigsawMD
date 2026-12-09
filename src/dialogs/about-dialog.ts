@@ -13,12 +13,12 @@ export class AboutDialog {
     this.element.innerHTML = `
       <div class="about-content">
         <div class="dialog-header">
-          <h3 id="about-title">About JigsawMD</h3>${closeButton()}
+          <h3 id="about-title" data-i18n="aboutTitle"></h3>${closeButton()}
         </div>
-        <img src="${logo}" alt="Front Crafter" width="56" height="56">
-        <p>Created by Front Crafter · Carl Giesberts</p>
-        <p>Version <span class="version"></span></p>
-        <a href="https://github.com/Soesah/JigsawMD" target="_blank" rel="noopener noreferrer">JigsawMD on GitHub</a>
+        <img src="${logo}" data-i18n-alt="frontCrafter" width="56" height="56">
+        <p data-i18n="createdBy"></p>
+        <p><span data-i18n="version"></span> <span class="version"></span></p>
+        <a href="https://github.com/Soesah/JigsawMD" target="_blank" rel="noopener noreferrer" data-i18n="githubLink"></a>
       </div>`
     this.element.querySelector('.version')!.textContent = version
   }

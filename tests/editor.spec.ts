@@ -1224,8 +1224,8 @@ test('emits typed user settings changes, preserves host semantics, and isolates 
   await first.getByLabel('Appearance').selectOption('light')
   await first.getByLabel('Enable spellcheck').check()
   expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([
-    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], bubbles: true, composed: true },
-    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], bubbles: true, composed: true },
+    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], locale: 'en', bubbles: true, composed: true },
+    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], locale: 'en', bubbles: true, composed: true },
   ])
   expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'light', spellcheck: true })
   await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'true')
@@ -1272,7 +1272,7 @@ test('merges and validates settings atomically without exposing mutable state', 
     const copy = editor.settings
     copy.disabledFeatures.push('bold')
     const errors: boolean[] = []
-    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }]) {
+    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }, { theme: 'light', locale: 'bad_tag' }]) {
       try { Reflect.set(editor, 'settings', invalid) } catch (error) { errors.push(error instanceof TypeError) }
     }
     const saved = editor.settings
@@ -1281,9 +1281,9 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { saved, current: editor.settings, errors, inputs, events }
   })
   expect(result).toEqual({
-    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'] },
-    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'] },
-    errors: [true, true, true, true, true, true], inputs: 0, events: 0,
+    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'], locale: 'en' },
+    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'], locale: 'en' },
+    errors: [true, true, true, true, true, true, true], inputs: 0, events: 0,
   })
   const second = await page.evaluate(() => {
     const editor = document.createElement('jigsaw-md')
@@ -1295,8 +1295,8 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { settings, reconnected: editor.settings }
   })
   expect(second).toEqual({
-    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'] },
-    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'] },
+    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en' },
+    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en' },
   })
   await expect(page.locator('jigsaw-md').nth(1).getByRole('button', { name: 'Bold', exact: true })).toBeDisabled()
   await expect(page.locator('jigsaw-md').first().getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()

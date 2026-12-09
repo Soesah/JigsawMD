@@ -2,6 +2,7 @@ import type { EditorEngine } from '../editor'
 import { safeUrl } from '../markdown'
 import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
+import { Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
 
 export type ImageSelector = () => string | null | Promise<string | null>
 export type CustomImage = { alt: string; url: string }
@@ -14,6 +15,7 @@ export type ImageSearchDetail = {
 }
 
 type ImageDialogOptions = {
+  localization: Localization
   getEngine: () => EditorEngine | null
   getSelector: () => ImageSelector | null
   getGeneration: () => number
@@ -27,7 +29,7 @@ export class ImageDialog {
   readonly element = document.createElement('dialog')
   private readonly url: HTMLInputElement
   private readonly alt: HTMLInputElement
-  private readonly error: HTMLElement
+  private readonly error: MessageSlot
   private readonly choose: HTMLButtonElement
   private readonly apply: HTMLButtonElement
   private readonly tabs: HTMLElement
@@ -35,7 +37,7 @@ export class ImageDialog {
   private readonly standard: HTMLElement
   private readonly specific: HTMLElement
   private readonly search: HTMLInputElement
-  private readonly searchStatus: HTMLElement
+  private readonly searchStatus: MessageSlot
   private readonly results: HTMLElement
   private readonly uploadHint: HTMLElement
   private range: Range | null = null
@@ -50,35 +52,35 @@ export class ImageDialog {
     this.element.setAttribute('aria-labelledby', 'image-title')
     this.element.innerHTML = `
       <form>
-        <div class="dialog-header"><h3 id="image-title">Edit image</h3>${closeButton()}</div>
-        <div class="image-tabs" role="tablist" aria-label="Image source" hidden>
+        <div class="dialog-header"><h3 id="image-title" data-i18n="editImage"></h3>${closeButton()}</div>
+        <div class="image-tabs" role="tablist" data-i18n-aria="imageSource" hidden>
           <button type="button" id="image-standard-tab" role="tab" aria-selected="true"
-            aria-controls="image-standard-panel">Standard</button>
+            aria-controls="image-standard-panel" data-i18n="standard"></button>
           <button type="button" id="image-specific-tab" role="tab" aria-selected="false"
-            aria-controls="image-specific-panel" tabindex="-1">Specific</button>
+            aria-controls="image-specific-panel" tabindex="-1" data-i18n="specific"></button>
         </div>
         <div id="image-standard-panel" role="tabpanel" aria-labelledby="image-standard-tab">
-          <button type="button" data-image="choose">Choose or upload image</button>
-          <p class="image-upload-hint" hidden>Image upload is not configured.</p>
+          <button type="button" data-image="choose" data-i18n="chooseImage"></button>
+          <p class="image-upload-hint" data-i18n="uploadHint" hidden></p>
         </div>
         <div id="image-specific-panel" role="tabpanel" aria-labelledby="image-specific-tab" hidden>
-          <label for="image-search">Search specific images</label>
+          <label for="image-search" data-i18n="searchImages"></label>
           <input id="image-search" type="search" autocomplete="off">
           <p class="image-search-status" role="status"></p>
-          <ul class="image-results" aria-label="Found images"></ul>
+          <ul class="image-results" data-i18n-aria="foundImages"></ul>
         </div>
-        <label for="image-alt">Alt text</label>
+        <label for="image-alt" data-i18n="altText"></label>
         <input id="image-alt" type="text">
-        <label for="image-url">Image URL</label>
-        <input id="image-url" type="text" readonly>
+        <label for="image-url" data-i18n="imageUrl"></label>
+        <input id="image-url" type="text" dir="ltr" readonly>
         <p class="error" role="alert"></p>
         <div class="buttons">
-          <button type="submit" data-image="apply">Apply image</button>
+          <button type="submit" data-image="apply" data-i18n="applyImage"></button>
         </div>
       </form>`
     this.url = this.element.querySelector('#image-url')!
     this.alt = this.element.querySelector('#image-alt')!
-    this.error = this.element.querySelector('.error')!
+    this.error = new MessageSlot(this.element.querySelector('.error')!, options.localization)
     this.choose = this.element.querySelector('[data-image="choose"]')!
     this.apply = this.element.querySelector('[data-image="apply"]')!
     this.tabs = this.element.querySelector('.image-tabs')!
@@ -86,7 +88,7 @@ export class ImageDialog {
     this.standard = this.element.querySelector('#image-standard-panel')!
     this.specific = this.element.querySelector('#image-specific-panel')!
     this.search = this.element.querySelector('#image-search')!
-    this.searchStatus = this.element.querySelector('.image-search-status')!
+    this.searchStatus = new MessageSlot(this.element.querySelector('.image-search-status')!, options.localization)
     this.results = this.element.querySelector('.image-results')!
     this.uploadHint = this.element.querySelector('.image-upload-hint')!
   }
@@ -135,7 +137,7 @@ export class ImageDialog {
       try {
         const engine = this.options.getEngine()
         if (!engine || !this.range || this.generation !== this.options.getGeneration()) {
-          throw new Error('The document changed before the image was ready.')
+          throw new LocalizedError('errorImageStale')
         }
         engine.insertImage(this.url.value, this.alt.value, this.range)
         this.close()
@@ -154,7 +156,7 @@ export class ImageDialog {
     this.url.value = image?.getAttribute('src') ?? ''
     this.originalUrl = this.url.value
     this.alt.value = image?.getAttribute('alt') ?? ''
-    this.error.textContent = ''
+    this.error.clear()
     this.options.clearError()
     const session = {}
     this.session = session
@@ -163,7 +165,7 @@ export class ImageDialog {
     this.selectTab(0)
     this.search.value = ''
     this.results.replaceChildren()
-    this.searchStatus.textContent = ''
+    this.searchStatus.clear()
     this.updateControls()
     this.element.showModal()
     this.alt.focus()
@@ -174,6 +176,11 @@ export class ImageDialog {
     this.invalidate()
     if (this.element.open) this.element.close()
     this.options.onStateChange()
+  }
+
+  updateLocalization(): void {
+    this.error.refresh()
+    this.searchStatus.refresh()
   }
 
   updateControls(): void {
@@ -206,7 +213,7 @@ export class ImageDialog {
 
   private assertDocument(): void {
     if (!this.options.getEngine() || this.generation !== this.options.getGeneration()) {
-      throw new Error('The document changed before the image was ready.')
+      throw new LocalizedError('errorImageStale')
     }
   }
 
@@ -216,11 +223,11 @@ export class ImageDialog {
       if (this.session !== session || !this.element.open) return
       this.assertDocument()
       if (available !== undefined && typeof available !== 'boolean') {
-        throw new TypeError('The image availability response must be a boolean.')
+        throw new LocalizedTypeError('errorImageAvailability')
       }
       this.tabs.hidden = available !== true
     } catch (cause) {
-      if (this.session === session) this.reportError(cause, 'Unable to load specific images.')
+      if (this.session === session) this.reportError(cause, 'errorImageLoad')
     }
   }
 
@@ -230,32 +237,33 @@ export class ImageDialog {
     this.searchRequest = request
     this.results.replaceChildren()
     this.options.clearError()
-    this.error.textContent = ''
-    this.searchStatus.textContent = 'Searching images...'
+    this.error.clear()
+    this.searchStatus.set('searchingImages')
     try {
       const images = await requestResponse<CustomImage[]>(this.element, 'image-search', { query: this.search.value })
       if (this.searchRequest !== request || !this.element.open) return
       this.assertDocument()
-      if (images === undefined) throw new Error('No specific image search provider responded.')
+      if (images === undefined) throw new LocalizedError('errorImageNoProvider')
       if (!Array.isArray(images) || images.some((image) =>
         !image || typeof image.alt !== 'string' || typeof image.url !== 'string')) {
-        throw new TypeError('The image search response must be a list of images with alt and url strings.')
+        throw new LocalizedTypeError('errorImageResponse')
       }
-      this.searchStatus.textContent = images.length === 1 ? '1 image found.' : images.length ? `${images.length} images found.` : 'No images found.'
+      this.searchStatus.set(images.length === 1 ? 'oneImage' : images.length ? 'manyImages' : 'noImages', { count: images.length })
       for (const image of images) {
         const item = document.createElement('li')
         const button = document.createElement('button')
         button.type = 'button'
         button.tabIndex = 0
+        button.dir = 'auto'
         button.textContent = `${image.alt} (${image.url})`
         button.addEventListener('click', () => {
           try {
             this.assertDocument()
-            if (!safeUrl(image.url, true)) throw new Error('The image search provider returned an invalid URL.')
+            if (!safeUrl(image.url, true)) throw new LocalizedError('errorImageSearchUrl')
             this.url.value = image.url.trim()
             this.alt.value = image.alt
             this.options.clearError()
-            this.error.textContent = ''
+            this.error.clear()
             this.updateControls()
             this.alt.focus()
           } catch (cause) {
@@ -267,8 +275,8 @@ export class ImageDialog {
       }
     } catch (cause) {
       if (this.searchRequest === request) {
-        this.searchStatus.textContent = ''
-        this.reportError(cause, 'Unable to search specific images.')
+        this.searchStatus.clear()
+        this.reportError(cause, 'errorImageSearch')
       }
     }
   }
@@ -281,17 +289,17 @@ export class ImageDialog {
     this.request = request
     this.searchRequest = null
     this.options.clearError()
-    this.error.textContent = ''
+    this.error.clear()
     this.options.onStateChange()
     try {
       const url = await callback()
       if (this.request !== request || !this.element.open) return
       if (url === null) return
       if (this.generation !== this.options.getGeneration() || this.options.getEngine() !== engine) {
-        throw new Error('The document changed before the image was ready.')
+        throw new LocalizedError('errorImageStale')
       }
-      if (typeof url !== 'string') throw new TypeError('The image callback must return a URL or null.')
-      if (!safeUrl(url, true)) throw new Error('The image callback returned an invalid URL.')
+      if (typeof url !== 'string') throw new LocalizedTypeError('errorImageCallback')
+      if (!safeUrl(url, true)) throw new LocalizedError('errorImageUrl')
       this.url.value = url.trim()
     } catch (cause) {
       if (this.request === request) this.reportError(cause)
@@ -303,9 +311,9 @@ export class ImageDialog {
     }
   }
 
-  private reportError(cause: unknown, fallback = 'Image selection failed.'): void {
-    const error = cause instanceof Error ? cause : new Error(fallback, { cause })
-    this.error.textContent = error.message
+  private reportError(cause: unknown, fallback: TranslationKey = 'errorImageSelection'): void {
+    const error = cause instanceof Error ? cause : new LocalizedError(fallback, { cause })
+    this.error.setError(error)
     this.options.onError(error)
   }
 }

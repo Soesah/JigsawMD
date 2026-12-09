@@ -1,4 +1,5 @@
 import { cleanHtml, renderMarkdown, safeUrl, serializeMarkdown } from './markdown'
+import { LocalizedError } from './i18n'
 import { actionFeature, type EditorFeature } from './settings'
 
 type Point = { path: number[]; offset: number }
@@ -679,13 +680,13 @@ export class EditorEngine {
   }
 
   insertLink(url: string, text?: string): void {
-    if (!safeUrl(url)) throw new Error('Enter a valid http, https, mailto, tel, or relative URL.')
+    if (!safeUrl(url)) throw new LocalizedError('errorLinkUrl')
     this.transact((selected) => {
       const blocks = selected.collapsed ? [] : this.textBlocks(selected)
-      if (blocks.length > 1) throw new Error('Select text within a single block to create a link.')
+      if (blocks.length > 1) throw new LocalizedError('errorLinkBlock')
       const range = blocks.length === 1 ? this.rangeInBlock(selected, blocks[0]) : selected
       const existing = closest(range.commonAncestorContainer, 'a', this.root)
-      if (this.disabled('link') && !existing) throw new Error('Link insertion is disabled.')
+      if (this.disabled('link') && !existing) throw new LocalizedError('errorLinkDisabled')
       if (existing) {
         existing.setAttribute('href', url.trim())
         if (text !== undefined && text !== existing.textContent) existing.textContent = text
@@ -741,13 +742,13 @@ export class EditorEngine {
   }
 
   insertImage(url: string, alt: string, range: Range): void {
-    if (!safeUrl(url, true)) throw new Error('The image callback returned an invalid URL.')
-    if (!this.root.contains(range.commonAncestorContainer)) throw new Error('The image insertion position is no longer available.')
+    if (!safeUrl(url, true)) throw new LocalizedError('errorImageUrl')
+    if (!this.root.contains(range.commonAncestorContainer)) throw new LocalizedError('errorImagePosition')
     if (this.disabled('image')) {
       const selected = range.startContainer === range.endContainer && range.endOffset === range.startOffset + 1
         ? range.startContainer.childNodes[range.startOffset] : null
       if (!(selected instanceof HTMLImageElement) || selected.getAttribute('src') !== url.trim()) {
-        throw new Error('Image insertion is disabled.')
+        throw new LocalizedError('errorImageDisabled')
       }
     }
     this.savedRange = range

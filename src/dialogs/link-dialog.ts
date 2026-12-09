@@ -1,6 +1,7 @@
 import type { EditorEngine } from '../editor'
 import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
+import { Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
 
 export type CustomLink = { text: string; url: string }
 export type LinkDialogOpenDetail = {
@@ -15,60 +16,59 @@ export class LinkDialog {
   readonly element = document.createElement('dialog')
   private readonly url: HTMLInputElement
   private readonly text: HTMLInputElement
-  private readonly error: HTMLElement
+  private readonly error: MessageSlot
   private readonly remove: HTMLButtonElement
   private readonly tabs: HTMLElement
   private readonly tabButtons: HTMLButtonElement[]
   private readonly standard: HTMLElement
   private readonly specific: HTMLElement
   private readonly search: HTMLInputElement
-  private readonly searchStatus: HTMLElement
+  private readonly searchStatus: MessageSlot
   private readonly results: HTMLElement
   private session: object | null = null
   private searchRequest: object | null = null
   private selectedText = ''
+  private requiredError = false
 
-  constructor(private readonly getEngine: () => EditorEngine | null) {
+  constructor(private readonly getEngine: () => EditorEngine | null, private readonly localization: Localization) {
     this.element.id = 'link-dialog'
     this.element.setAttribute('aria-labelledby', 'link-title')
     this.element.innerHTML = `
       <form>
-        <div class="dialog-header"><h3 id="link-title">Edit link</h3>${closeButton()}</div>
-        <div class="link-tabs" role="tablist" aria-label="Link source" hidden>
+        <div class="dialog-header"><h3 id="link-title" data-i18n="link"></h3>${closeButton()}</div>
+        <div class="link-tabs" role="tablist" data-i18n-aria="linkSource" hidden>
           <button type="button" id="link-standard-tab" role="tab" aria-selected="true"
-            aria-controls="link-standard-panel">Standard</button>
+            aria-controls="link-standard-panel" data-i18n="standard"></button>
           <button type="button" id="link-specific-tab" role="tab" aria-selected="false"
-            aria-controls="link-specific-panel" tabindex="-1">Specific</button>
+            aria-controls="link-specific-panel" tabindex="-1" data-i18n="specific"></button>
         </div>
-        <div id="link-standard-panel" role="tabpanel" aria-labelledby="link-standard-tab" hidden>
-          Enter a link below.
-        </div>
+        <div id="link-standard-panel" role="tabpanel" aria-labelledby="link-standard-tab" data-i18n="linkHint" hidden></div>
         <div id="link-specific-panel" role="tabpanel" aria-labelledby="link-specific-tab" hidden>
-          <label for="link-search">Search specific links</label>
+          <label for="link-search" data-i18n="searchLinks"></label>
           <input id="link-search" type="search" autocomplete="off">
           <p class="link-search-status" role="status"></p>
-          <ul class="link-results" aria-label="Found links"></ul>
+          <ul class="link-results" data-i18n-aria="foundLinks"></ul>
         </div>
-        <label for="link-text">Link text</label>
+        <label for="link-text" data-i18n="linkText"></label>
         <input id="link-text" type="text">
-        <label for="link-url">Link URL</label>
-        <input id="link-url" type="text" autocomplete="url" required>
+        <label for="link-url" data-i18n="linkUrl"></label>
+        <input id="link-url" type="text" autocomplete="url" dir="ltr" required>
         <p class="error" role="alert"></p>
         <div class="buttons">
-          <button type="submit">Apply link</button>
-          <button type="button" data-dialog="remove">Remove link</button>
+          <button type="submit" data-i18n="applyLink"></button>
+          <button type="button" data-dialog="remove" data-i18n="removeLink"></button>
         </div>
       </form>`
     this.url = this.element.querySelector('#link-url')!
     this.text = this.element.querySelector('#link-text')!
-    this.error = this.element.querySelector('.error')!
+    this.error = new MessageSlot(this.element.querySelector('.error')!, localization)
     this.remove = this.element.querySelector('[data-dialog="remove"]')!
     this.tabs = this.element.querySelector('.link-tabs')!
     this.tabButtons = [...this.tabs.querySelectorAll<HTMLButtonElement>('button')]
     this.standard = this.element.querySelector('#link-standard-panel')!
     this.specific = this.element.querySelector('#link-specific-panel')!
     this.search = this.element.querySelector('#link-search')!
-    this.searchStatus = this.element.querySelector('.link-search-status')!
+    this.searchStatus = new MessageSlot(this.element.querySelector('.link-search-status')!, localization)
     this.results = this.element.querySelector('.link-results')!
   }
 
@@ -79,10 +79,17 @@ export class LinkDialog {
         this.getEngine()?.insertLink(this.url.value, this.text.value)
         this.close()
       } catch (error) {
-        this.error.textContent = error instanceof Error ? error.message : 'Unable to insert the link.'
+        this.reportError(error, 'errorLinkInsert')
       }
     }, { signal })
     this.element.querySelector('[data-close]')!.addEventListener('click', () => this.close(), { signal })
+    this.url.addEventListener('invalid', () => {
+      if (this.url.validity.valueMissing) {
+        this.requiredError = true
+        this.updateValidity()
+      }
+    }, { signal })
+    this.url.addEventListener('input', () => this.updateValidity(), { signal })
     this.remove.addEventListener('click', () => {
       this.getEngine()?.removeLink()
       this.close()
@@ -127,8 +134,10 @@ export class LinkDialog {
     const range = engine.captureInsertionRange()
     this.selectedText = range.toString()
     this.url.value = engine.linkUrl()
+    this.requiredError = false
+    this.url.setCustomValidity('')
     this.text.value = engine.linkText()
-    this.error.textContent = ''
+    this.error.clear()
     this.remove.disabled = !this.url.value
     const session = {}
     this.session = session
@@ -138,7 +147,7 @@ export class LinkDialog {
     this.standard.hidden = true
     this.search.value = ''
     this.results.replaceChildren()
-    this.searchStatus.textContent = ''
+    this.searchStatus.clear()
     this.element.showModal()
     this.url.focus()
     void this.checkAvailability(session)
@@ -147,6 +156,17 @@ export class LinkDialog {
   close(): void {
     this.invalidate()
     if (this.element.open) this.element.close()
+  }
+
+  updateLocalization(): void {
+    this.error.refresh()
+    this.searchStatus.refresh()
+    this.updateValidity()
+  }
+
+  private updateValidity(): void {
+    if (!this.url.validity.valueMissing) this.requiredError = false
+    this.url.setCustomValidity(this.requiredError ? this.localization.text('errorLinkRequired') : '')
   }
 
   private invalidate(): void {
@@ -170,12 +190,12 @@ export class LinkDialog {
       const available = await requestResponse<boolean>(this.element, 'link-dialog-open')
       if (this.session !== session || !this.element.open) return
       if (available !== undefined && typeof available !== 'boolean') {
-        throw new TypeError('The link availability response must be a boolean.')
+        throw new LocalizedTypeError('errorLinkAvailability')
       }
       this.tabs.hidden = available !== true
       this.standard.hidden = available !== true
     } catch (cause) {
-      if (this.session === session) this.reportError(cause, 'Unable to load specific links.')
+      if (this.session === session) this.reportError(cause, 'errorLinkLoad')
     }
   }
 
@@ -184,27 +204,29 @@ export class LinkDialog {
     const request = {}
     this.searchRequest = request
     this.results.replaceChildren()
-    this.error.textContent = ''
-    this.searchStatus.textContent = 'Searching links...'
+    this.error.clear()
+    this.searchStatus.set('searchingLinks')
     try {
       const links = await requestResponse<CustomLink[]>(this.element, 'link-search', { query: this.search.value })
       if (this.searchRequest !== request || !this.element.open) return
-      if (links === undefined) throw new Error('No specific link search provider responded.')
+      if (links === undefined) throw new LocalizedError('errorLinkNoProvider')
       if (!Array.isArray(links) || links.some((link) =>
         !link || typeof link.text !== 'string' || typeof link.url !== 'string')) {
-        throw new TypeError('The link search response must be a list of links with text and url strings.')
+        throw new LocalizedTypeError('errorLinkResponse')
       }
-      this.searchStatus.textContent = links.length === 1 ? '1 link found.' : links.length ? `${links.length} links found.` : 'No links found.'
+      this.searchStatus.set(links.length === 1 ? 'oneLink' : links.length ? 'manyLinks' : 'noLinks', { count: links.length })
       for (const link of links) {
         const item = document.createElement('li')
         const button = document.createElement('button')
         button.type = 'button'
         button.tabIndex = 0
+        button.dir = 'auto'
         button.textContent = `${link.text} (${link.url})`
         button.addEventListener('click', () => {
           this.url.value = link.url
+          this.updateValidity()
           this.text.value = this.selectedText || link.text
-          this.error.textContent = ''
+          this.error.clear()
           this.text.focus()
         })
         item.append(button)
@@ -212,13 +234,13 @@ export class LinkDialog {
       }
     } catch (cause) {
       if (this.searchRequest === request) {
-        this.searchStatus.textContent = ''
-        this.reportError(cause, 'Unable to search specific links.')
+        this.searchStatus.clear()
+        this.reportError(cause, 'errorLinkSearch')
       }
     }
   }
 
-  private reportError(cause: unknown, fallback: string): void {
-    this.error.textContent = cause instanceof Error ? cause.message : fallback
+  private reportError(cause: unknown, fallback: TranslationKey): void {
+    this.error.setError(cause instanceof Error ? cause : new LocalizedError(fallback, { cause }))
   }
 }
