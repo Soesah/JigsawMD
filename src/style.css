@@ -11,9 +11,10 @@
   --selected: #d7e8ff;
   --selected-border: #8dbaff;
   --accent: #0969da;
-  --confirm: #4c911f;
-  --confirm-hover: #58a228;
-  --confirm-text: #0d1117;
+  --confirm: #3b7718;
+  --confirm-hover: #306011;
+  --confirm-disabled: #505e49;
+  --confirm-text: #fff;
   --muted-text: #57606a;
   --error: #b42318;
   color-scheme: light;
@@ -96,7 +97,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .submit, dialog .buttons button[type="submit"] { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
 .submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
 .submit:disabled, dialog .buttons button[type="submit"]:disabled {
-  color: var(--muted-text); background: var(--muted-surface); border-color: var(--border); opacity: 1;
+  color: var(--confirm-text); background: var(--confirm-disabled); border-color: var(--confirm-disabled); opacity: 1;
 }
 .editor {
   font: 14px/1.5 system-ui, sans-serif;
