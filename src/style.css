@@ -17,6 +17,7 @@
   --confirm-text: #fff;
   --muted-text: #57606a;
   --error: #b42318;
+  --danger-hover: #ffebe9;
   color-scheme: light;
   color: var(--foreground);
   font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif;
@@ -37,6 +38,7 @@
   --accent: #58a6ff;
   --muted-text: #b1bac4;
   --error: #ffaba8;
+  --danger-hover: #3d1c1c;
 }
 
 * { box-sizing: border-box; }
@@ -148,6 +150,11 @@ dialog .help-save { color: var(--confirm-text); background: var(--confirm); bord
 a { color: var(--accent); }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 dialog .buttons button { border-color: var(--border); }
+dialog .buttons button[data-dialog="remove"], .toolbar .menu button[data-action^="delete-"] { color: var(--error); }
+dialog .buttons button[data-dialog="remove"] { border-color: var(--error); }
+dialog .buttons button[data-dialog="remove"]:hover:not(:disabled), .toolbar .menu button[data-action^="delete-"]:hover:not(:disabled) { background: var(--danger-hover); }
+dialog .buttons button[data-dialog="remove"]:disabled, .toolbar .menu button[data-action^="delete-"]:disabled { color: var(--muted-text); opacity: 1; }
+dialog .buttons button[data-dialog="remove"]:disabled { border-color: var(--border); }
 dialog .error { margin: 0; color: var(--error); }
 dialog [hidden] { display: none; }
 .link-tabs, .image-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border-subtle); }
