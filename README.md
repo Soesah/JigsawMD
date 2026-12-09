@@ -2,7 +2,7 @@
 
 JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It has one rich-text editing surface, a formatting toolbar, Markdown typing shortcuts, and undo/redo. The editing engine is implemented with browser APIs; Markdown libraries handle parsing and serialization.
 
-The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, download actions, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
+The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, Document info, download actions, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
 
 The interface uses the bundled Ubuntu Regular font, with system fonts as a fallback. Document text inherits typography from the surrounding page or the `<jigsaw-md>` element, while code remains monospace; `jigsaw-md::part(editor)` can override the editing surface. The font is licensed under the Ubuntu Font Licence 1.0; see `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` to load the embedded font.
 
@@ -69,9 +69,13 @@ The host owns storage and submission; apart from user-initiated local downloads,
 
 ### Logo menu and downloads
 
-The logo menu provides Settings (appearance, language, and spellcheck), Markdown help, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
+The logo menu provides Settings (appearance, language, and spellcheck), Markdown help, Document info, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
 
 Download HTML creates `document.html`, a standalone UTF-8 HTML document containing the current formatted content. Download Markdown creates `document.md` with the current `getMarkdown()` result. Both downloads are local and do not submit or change the document. HTML is generated from the normalized Markdown using the editor's sanitizer; it does not include the editor interface or styles. Image URLs remain references: images are neither downloaded nor embedded, relative URLs may not work when the file is opened locally, and opening an exported HTML file may request remote images. Browser download settings can prevent or change the resulting download; failures reported by the browser after initiation cannot be detected by the editor.
+
+Document info snapshots the current editing surface each time it opens. The word count includes document text, link text, image alt text, table and list text, and visible code; it excludes Markdown markup, task markers, image URLs and titles, and link destinations unless they are displayed as text. Adjacent inline formatting is counted as part of the same word. It uses the browser's multilingual word segmentation, counting segments containing letters or numbers; results can vary between browsers. If segmentation is unavailable, the dialog labels its Unicode letter/number-run fallback as approximate, particularly for languages without spaces. An empty document has zero words. Opening the dialog does not fetch external content or change the document or history.
+
+The heading outline lists H1–H6 in document order. Advisory guidance identifies multiple H1s, a first heading other than H1, and jumps to a deeper heading that skip a level; moving to a higher-level heading is not a jump. No warning is issued solely because a document has no headings or no H1. These suggestions are not Markdown validity rules, and multiple H1s can be appropriate.
 
 Settings apply immediately. Preferences are per instance, with no built-in persistence; an application can save and restore them:
 

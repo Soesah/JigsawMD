@@ -75,6 +75,7 @@ test('downloads current Markdown and standalone safe HTML without changing edito
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
   const htmlItem = page.getByRole('menuitem', { name: 'Download HTML' })
   await expect(htmlItem).toBeFocused()
   await expect(htmlItem.locator('svg')).toHaveAttribute('aria-hidden', 'true')

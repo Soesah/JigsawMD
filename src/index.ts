@@ -4,6 +4,7 @@ import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type Image
 import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
+import { DocumentInfoDialog } from './dialogs/document-info-dialog'
 import { renderHtmlDocument } from './markdown'
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
@@ -80,6 +81,7 @@ const icons: Record<string, string> = {
   chevron: '<path d="m6 9 6 6 6-6"/>',
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
+  'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   'download-html': '<path d="M5 3h10l4 4v14H5zM15 3v4h4m-9 4-2 2 2 2m4-4 2 2-2 2"/>',
   'download-markdown': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M7 16v-5l2 2 2-2v5m3-5v5m-2-2 2 2 2-2"/>',
@@ -106,6 +108,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly settingsDialog: SettingsDialog
   private readonly aboutDialog: AboutDialog
   private readonly helpDialog: HelpDialog
+  private readonly documentInfoDialog: DocumentInfoDialog
   private themeValue: Theme = 'system'
   private spellcheckValue = true
   private disabledFeatures = new Set<EditorFeature>()
@@ -133,6 +136,7 @@ export class JigsawMdElement extends HTMLElement {
             <div class="menu" role="menu" data-i18n-aria="brandName" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span data-i18n="settings"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span data-i18n="markdownHelp"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="document-info">${icon('document-info')}<span data-i18n="documentInfo"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
@@ -194,6 +198,7 @@ export class JigsawMdElement extends HTMLElement {
     })
     this.aboutDialog = new AboutDialog()
     this.helpDialog = new HelpDialog(icon, frontCrafterLogo)
+    this.documentInfoDialog = new DocumentInfoDialog(this.editorNode, this.localization)
     this.linkDialog = new LinkDialog(() => this.engine, this.localization)
     this.imageDialog = new ImageDialog({
       localization: this.localization,
@@ -211,7 +216,8 @@ export class JigsawMdElement extends HTMLElement {
         }))
       },
     })
-    shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element)
+    shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element,
+      this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element)
     this.updateLocalization()
   }
 
@@ -254,6 +260,7 @@ export class JigsawMdElement extends HTMLElement {
     this.settingsDialog.connect(signal)
     this.aboutDialog.connect(signal)
     this.helpDialog.connect(signal)
+    this.documentInfoDialog.connect(signal)
     this.toolbar.addEventListener('pointerdown', (event) => {
       if ((event.target as Element).closest('button')) event.preventDefault()
     }, { signal })
@@ -318,6 +325,7 @@ export class JigsawMdElement extends HTMLElement {
         setMenu(entry, false, 'trigger')
         if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings, this.localization.availableLocales)
         else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
+        else if (dialogButton.dataset.dialogOpen === 'document-info') this.documentInfoDialog.open()
         else this.aboutDialog.open()
         return
       }
@@ -342,7 +350,8 @@ export class JigsawMdElement extends HTMLElement {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
-          !this.settingsDialog.element.open && !this.helpDialog.element.open && !this.aboutDialog.element.open) {
+          !this.settingsDialog.element.open && !this.helpDialog.element.open &&
+          !this.documentInfoDialog.element.open && !this.aboutDialog.element.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -358,6 +367,7 @@ export class JigsawMdElement extends HTMLElement {
     this.imageDialog.close()
     this.settingsDialog.close()
     this.helpDialog.close()
+    this.documentInfoDialog.close()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
@@ -614,7 +624,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private updateLocalization(): void {
     for (const element of [this.toolbar, this.status, this.linkDialog.element, this.imageDialog.element,
-      this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element]) {
+      this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
       localizeTree(element, this.localization)
@@ -623,6 +633,7 @@ export class JigsawMdElement extends HTMLElement {
     this.updateTaskLabels()
     this.linkDialog.updateLocalization()
     this.imageDialog.updateLocalization()
+    this.documentInfoDialog.updateLocalization()
     this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateStatus()
   }

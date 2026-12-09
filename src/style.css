@@ -147,6 +147,11 @@ dialog .help-button svg { display: block; width: 18px; height: 18px; }
 dialog .help-button svg + svg { width: 12px; height: 12px; }
 dialog .help-button img { display: block; width: 28px; height: 28px; }
 dialog .help-save { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
+dialog .document-info-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+dialog .document-info-body { max-height: min(65vh, 32rem); overflow: auto; overflow-wrap: anywhere; }
+dialog .document-info-body p { margin: 0 0 10px; }
+dialog .document-info-body h4 { margin: 12px 0 6px; }
+dialog .document-info-body ul, dialog .document-info-body ol { margin: 0 0 10px; padding-inline-start: 1.5em; }
 @media (max-width: 240px) { dialog .help-entry dd { margin-inline-start: 0; } }
 a { color: var(--accent); }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }

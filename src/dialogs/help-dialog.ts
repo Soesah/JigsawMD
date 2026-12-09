@@ -10,6 +10,7 @@ export class HelpDialog {
         title: 'helpMenu',
         items: [
           { name: 'brand', label: 'menu', description: 'helpBrand' },
+          { name: 'document-info', label: 'documentInfo', description: 'helpDocumentInfo' },
           { name: 'download-html', label: 'downloadHtml', description: 'helpDownloadHtml' },
           { name: 'download-markdown', label: 'downloadMarkdown', description: 'helpDownloadMarkdown' },
         ],

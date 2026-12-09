@@ -7,7 +7,7 @@ test('all dialogs have named semantic titles and themed header dividers', async 
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })
   for (const theme of ['light', 'dark'] as const) {
     await host.evaluate((element, value) => { (element as JigsawMdElement).theme = value }, theme)
-    for (const name of ['Edit link', 'Edit image', 'Settings', 'Markdown help', 'About JigsawMD']) {
+    for (const name of ['Edit link', 'Edit image', 'Settings', 'Markdown help', 'Document info', 'About JigsawMD']) {
       await editor.focus()
       const trigger = name === 'Edit link' ? 'Edit link' : name === 'Edit image' ? 'Insert image' : 'JigsawMD menu'
       await page.getByRole('button', { name: trigger, exact: true }).click()

@@ -11,7 +11,7 @@ test('all dialogs have a viewport-bounded minimum width without horizontal overf
   })
   for (const width of [1280, 320, 240, 180]) {
     await page.setViewportSize({ width, height: 720 })
-    for (const name of ['Edit link', 'Edit image', 'Settings', 'Markdown help', 'About JigsawMD']) {
+    for (const name of ['Edit link', 'Edit image', 'Settings', 'Markdown help', 'Document info', 'About JigsawMD']) {
       if (name === 'Edit link' || name === 'Edit image') {
         await page.getByRole('button', { name: name === 'Edit link' ? 'Edit link' : 'Insert image', exact: true }).click()
         await page.getByRole('tab', { name: 'Specific' }).click()
@@ -23,7 +23,7 @@ test('all dialogs have a viewport-bounded minimum width without horizontal overf
       const dialog = page.getByRole('dialog', { name })
       const geometry = await dialog.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
-        const controls = [...element.querySelectorAll<HTMLElement>('button,input,select,.dialog-header h3,.help-body,.link-results,.image-results')]
+        const controls = [...element.querySelectorAll<HTMLElement>('button,input,select,.dialog-header h3,.help-body,.document-info-body,.link-results,.image-results')]
           .filter((child) => child.getClientRects().length > 0)
         return {
           width: bounds.width, left: bounds.left, right: bounds.right,
