@@ -1,7 +1,11 @@
 {
-  "name": "jigsaw-md",
+  "name": "@soesah/jigsaw-md",
   "version": "0.1.0",
   "description": "A framework-agnostic WYSIWYG Markdown editor",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Soesah/JigsawMD.git"
+  },
   "type": "module",
   "files": ["dist", "src/fonts/LICENCE.txt", "src/fonts/NOTICE.txt"],
   "exports": {

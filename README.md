@@ -15,12 +15,12 @@ npm install
 npm run build
 ```
 
-For a local checkout, install it in an application with `npm install /path/to/JigsawMD`. Then import it with an ES module bundler:
+Once published, install the package with `npm install @soesah/jigsaw-md`, or install a built local checkout with `npm install /path/to/JigsawMD`. Then import it with an ES module bundler:
 
 ```html
 <jigsaw-md></jigsaw-md>
 <script type="module">
-  import 'jigsaw-md'
+  import '@soesah/jigsaw-md'
 
   const editor = document.querySelector('jigsaw-md')
   editor.value = '# Notes\n\nStart writing here.'
@@ -108,7 +108,7 @@ Settings offers English, Dutch, all host catalog locales, and the current locale
 Each dictionary may contain `messages` and an optional `direction` (`ltr` or `rtl`):
 
 ```ts
-import { englishTranslations, helpShortcutTokens } from 'jigsaw-md'
+import { englishTranslations, helpShortcutTokens } from '@soesah/jigsaw-md'
 
 editor.translations = {
   nl: {
@@ -133,8 +133,8 @@ Locale and dictionary changes update the UI, accessible labels, and current edit
 The standard manual link dialog works without a provider. Respond with `true` to `link-dialog-open` to show Standard and Specific tabs; no response or `false` leaves only the standard flow. Availability may resolve asynchronously without blocking manual entry.
 
 ```ts
-import 'jigsaw-md'
-import type { CustomLink } from 'jigsaw-md'
+import '@soesah/jigsaw-md'
+import type { CustomLink } from '@soesah/jigsaw-md'
 
 const editor = document.querySelector('jigsaw-md')!
 
@@ -164,8 +164,8 @@ Choosing a result fills the URL and text, but text selected in the editor when t
 The image picker follows the same event/`respondWith()` contract as links. Respond with `true` to `image-dialog-open` to show Standard and Specific tabs. No response or `false` leaves the standard image dialog. The toolbar's Insert image button can open the dialog even without `selectImage`, allowing event-only providers; without either provider, choosing and applying a new image remain disabled. Existing images can still have their alt text edited.
 
 ```ts
-import 'jigsaw-md'
-import type { CustomImage } from 'jigsaw-md'
+import '@soesah/jigsaw-md'
+import type { CustomImage } from '@soesah/jigsaw-md'
 
 const editor = document.querySelector('jigsaw-md')!
 
@@ -224,3 +224,23 @@ npm test                    # Chromium, Firefox, and WebKit
 To run one browser, use `npm test -- --project=chromium`.
 
 The editing engine is in `src/editor.ts`; the link and image dialogs are in `src/dialogs/`.
+
+## CI and releases
+
+The `CI and release` workflow runs on pushes to `main` and `develop` and pull requests targeting either branch. It uses Node 24, `npm ci`, typechecking, the production build, release-script tests, and the full Playwright suite in Chromium, Firefox, and WebKit. It also checks the actual npm tarball for the bundle, declarations, and Ubuntu font license and notice. A successful check is required before publication for that exact commit; pull requests and `develop` never publish.
+
+On a successful push to `main`, the workflow checks the GitHub tag/release and both registries for the `package.json` version. If any already exists, it skips all release and publishing actions and reports the skip. Otherwise it creates a GitHub Release and matching `v<version>` tag at the checked commit, then publishes the same tarball to npmjs.com and GitHub Packages. Stable versions use the `latest` distribution tag; SemVer prereleases use `next` and a GitHub prerelease. Versions must be valid SemVer without build metadata. Publication runs are serialized; GitHub's queue holds at most 100 pending runs and does not guarantee dispatch order. Tag protection and repository access rules should restrict who can change release tags. There is no separate release-event trigger, avoiding recursive publication.
+
+Before enabling releases:
+
+- Configure these prerequisites before pushing the workflow to `main`: an unpublished version is eligible for an immediate release after the checks pass.
+- Confirm control of the `@soesah` namespace on **both** registries, package-name availability, and permissions for the repository's Actions token. Neither registry nor namespace ownership is provisioned by this repository.
+- On npmjs.com, configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers/) for `Soesah/JigsawMD`, workflow filename `ci-release.yml`, and allow direct `npm publish`. The workflow uses a GitHub-hosted runner, Node 24, npm 11.5.1 or later, and OIDC (`id-token: write`), with no npm token. npm provenance requires a public repository and package. If npm requires the package to exist before trusted-publisher configuration, bootstrap it using npm's supported process and configure trust before relying on this workflow. A new trust configuration must complete its first publication within npm's stated validity period.
+- For GitHub Packages, allow this repository's `GITHUB_TOKEN` to write the package, including any organization/package access settings. The workflow supplies scoped registry configuration only in its publishing job. New GitHub packages are private by default; configure visibility and access as needed.
+- The project itself currently has no specified license. The included Ubuntu font has its own license and notice; those do not license the rest of the project. Set a project license separately before distributing if appropriate.
+
+The two registries and GitHub Release are independent and cannot be updated atomically. The workflow stops after a publication failure; for example, an npm failure prevents the subsequent GitHub Packages attempt. Registry authentication, network errors, tag conflicts, package permissions, and already-used immutable versions can cause partial publication. A GitHub Packages 404 can also mean the token cannot see an existing package; check package access if publication fails. Ordinary same-version pushes intentionally do not repair partial releases.
+
+To recover, inspect the release and both registry versions first, resolve permissions or other failures, and run **CI and release** via Actions on `main` with the full original release commit SHA as the `commit` input. It must be an ancestor of current `main`. The workflow reruns all checks for that commit, verifies any existing tag points to it and any existing package's SHA-512 integrity matches the newly built tarball, then creates the missing release or publishes only missing registry versions. A mismatch or missing integrity fails rather than overwriting immutable packages; investigate and use a new version if necessary. Recovery requires the original commit to contain the release workflow's scripts. A complete existing release can be safely checked through the same recovery path. Do not retry by changing a tag or deleting/reusing a published version.
+
+To install from GitHub Packages instead of npmjs.com, configure `@soesah:registry=https://npm.pkg.github.com` in the consuming project's npm configuration and authenticate to GitHub Packages. Even public GitHub npm packages require authentication; outside Actions, use a classic personal access token with appropriate `read:packages` access. Never commit tokens. Both registries use the same import name, `@soesah/jigsaw-md`; the previous unscoped import must be updated.
