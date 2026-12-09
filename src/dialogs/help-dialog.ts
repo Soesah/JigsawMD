@@ -8,7 +8,9 @@ export class HelpDialog {
       {
         title: 'Menu',
         items: [
-          { name: 'brand', label: 'JigsawMD menu', description: 'Open Settings, Markdown help, or About.' },
+          { name: 'brand', label: 'JigsawMD menu', description: 'Open Settings, Markdown help, About, or the download actions.' },
+          { name: 'download-html', label: 'Download HTML', description: 'Download the current document as a standalone HTML file.' },
+          { name: 'download-markdown', label: 'Download Markdown', description: 'Download the current document as a Markdown file.' },
         ],
       },
       {

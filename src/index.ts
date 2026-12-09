@@ -4,6 +4,7 @@ import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type Image
 import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
+import { renderHtmlDocument } from './markdown'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
@@ -14,6 +15,8 @@ export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialo
 export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
+export type ExportFormat = 'html' | 'markdown'
+export type ExportErrorDetail = { format: ExportFormat; error: Error }
 
 const fontDocuments = new WeakSet<Document>()
 function registerInterfaceFont(doc: Document): void {
@@ -75,6 +78,8 @@ const icons: Record<string, string> = {
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  'download-html': '<path d="M5 3h10l4 4v14H5zM15 3v4h4m-9 4-2 2 2 2m4-4 2 2-2 2"/>',
+  'download-markdown': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M7 16v-5l2 2 2-2v5m3-5v5m-2-2 2 2 2-2"/>',
   link: '<path d="M10 14 14 10m-5.5 7H7a4 4 0 0 1 0-8h3m4 6h3a4 4 0 0 0 0-8h-1.5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',
   undo: '<path d="M9 8 5 12l4 4M5 12h8c4 0 6 2 6 5"/>',
@@ -120,6 +125,8 @@ export class JigsawMdElement extends HTMLElement {
             <div class="menu" role="menu" aria-label="JigsawMD" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span>Settings</span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span>Markdown help</span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span>Download HTML</span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span>Download Markdown</span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
             </div>
           </div>
@@ -267,6 +274,15 @@ export class JigsawMdElement extends HTMLElement {
     }, { signal })
     this.toolbar.addEventListener('click', (event) => {
       if ((event.target as Element).closest('.menu-trigger')) return
+      const downloadButton = (event.target as Element).closest<HTMLButtonElement>('button[data-download]')
+      if (downloadButton) {
+        const format = downloadButton.dataset.download
+        if (format !== 'html' && format !== 'markdown') throw new TypeError('Unknown download format.')
+        const entry = menus.find((item) => item.menu.contains(downloadButton))!
+        setMenu(entry, false, 'trigger')
+        this.download(format)
+        return
+      }
       const dialogButton = (event.target as Element).closest<HTMLButtonElement>('button[data-dialog-open]')
       if (dialogButton) {
         const entry = menus.find((item) => item.menu.contains(dialogButton))!
@@ -461,6 +477,32 @@ export class JigsawMdElement extends HTMLElement {
       bubbles: true, composed: true, detail: { markdown: this.getMarkdown() },
     }))
   }
+
+  private download(format: ExportFormat): void {
+    this.status.textContent = ''
+    try {
+      const markdown = this.getMarkdown()
+      const contents = format === 'html' ? renderHtmlDocument(markdown, this.ownerDocument) : markdown
+      const mime = format === 'html' ? 'text/html' : 'text/markdown'
+      const url = URL.createObjectURL(new Blob([contents], { type: `${mime};charset=utf-8` }))
+      try {
+        const link = this.ownerDocument.createElement('a')
+        link.href = url
+        link.download = format === 'html' ? 'document.html' : 'document.md'
+        link.hidden = true
+        this.shadowRoot!.append(link)
+        try { link.click() } finally { link.remove() }
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error('Unable to prepare the download.', { cause })
+      this.status.textContent = `Unable to download ${format === 'html' ? 'HTML' : 'Markdown'}: ${error.message}`
+      this.dispatchEvent(new CustomEvent<ExportErrorDetail>('export-error', {
+        bubbles: true, composed: true, detail: { format, error },
+      }))
+    }
+  }
 }
 
 export interface JigsawMdElement {
@@ -471,6 +513,7 @@ export interface JigsawMdElement {
   addEventListener(type: 'image-search', listener: (event: CustomEvent<ImageSearchDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'submit', listener: (event: CustomEvent<SubmitDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'image-error', listener: (event: CustomEvent<ImageErrorDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener(type: 'export-error', listener: (event: CustomEvent<ExportErrorDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: (this: HTMLElement, event: HTMLElementEventMap[K]) => void,

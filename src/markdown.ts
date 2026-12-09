@@ -40,15 +40,15 @@ export function safeUrl(value: string, image = false): boolean {
   }
 }
 
-function cleanNode(node: Node, imageAsText: boolean): Node | null {
-  if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent ?? '')
+function cleanNode(node: Node, imageAsText: boolean, doc: Document): Node | null {
+  if (node.nodeType === Node.TEXT_NODE) return doc.createTextNode(node.textContent ?? '')
   if (!(node instanceof Element)) return null
   const name = node.localName.toLowerCase()
   if (discard.has(name)) return null
   const tag = aliases[name] ?? name
-  const children = document.createDocumentFragment()
+  const children = doc.createDocumentFragment()
   for (const child of node.childNodes) {
-    const clean = cleanNode(child, imageAsText)
+    const clean = cleanNode(child, imageAsText, doc)
     if (clean) children.append(clean)
   }
   if (name === 'span' && node instanceof HTMLElement) {
@@ -61,7 +61,7 @@ function cleanNode(node: Node, imageAsText: boolean): Node | null {
     ]
     for (const style of styles) {
       if (!style) continue
-      const wrapper = document.createElement(style)
+      const wrapper = doc.createElement(style)
       wrapper.append(content)
       content = wrapper
     }
@@ -69,11 +69,11 @@ function cleanNode(node: Node, imageAsText: boolean): Node | null {
   }
   if (!allowed.has(tag)) return children
   if (tag === 'a' && !safeUrl(node.getAttribute('href') ?? '')) return children
-  if (tag === 'img' && imageAsText) return document.createTextNode(node.getAttribute('alt') ?? '')
+  if (tag === 'img' && imageAsText) return doc.createTextNode(node.getAttribute('alt') ?? '')
   if (tag === 'img' && !safeUrl(node.getAttribute('src') ?? '', true)) return null
   if (tag === 'input' && node.getAttribute('type')?.toLowerCase() !== 'checkbox') return null
 
-  const result = document.createElement(tag)
+  const result = doc.createElement(tag)
   if (tag === 'a') result.setAttribute('href', node.getAttribute('href')!)
   if (tag === 'img') {
     result.setAttribute('src', node.getAttribute('src')!)
@@ -105,12 +105,12 @@ function cleanNode(node: Node, imageAsText: boolean): Node | null {
   return result
 }
 
-export function cleanHtml(html: string, imageAsText = false): DocumentFragment {
-  const template = document.createElement('template')
+export function cleanHtml(html: string, imageAsText = false, doc: Document = document): DocumentFragment {
+  const template = doc.createElement('template')
   template.innerHTML = html
-  const result = document.createDocumentFragment()
+  const result = doc.createDocumentFragment()
   for (const node of template.content.childNodes) {
-    const clean = cleanNode(node, imageAsText)
+    const clean = cleanNode(node, imageAsText, doc)
     if (clean) result.append(clean)
   }
   return result
@@ -118,6 +118,19 @@ export function cleanHtml(html: string, imageAsText = false): DocumentFragment {
 
 export function renderMarkdown(markdown: string): DocumentFragment {
   return cleanHtml(String(markdownToHtml.processSync(markdown)))
+}
+
+export function renderHtmlDocument(markdown: string, ownerDocument: Document): string {
+  const doc = ownerDocument.implementation.createHTMLDocument('Document')
+  const meta = doc.createElement('meta')
+  meta.setAttribute('charset', 'utf-8')
+  doc.head.prepend(meta)
+  doc.body.append(cleanHtml(String(markdownToHtml.processSync(markdown)), false, doc))
+  for (const checkbox of doc.body.querySelectorAll('input[type="checkbox"]')) {
+    checkbox.removeAttribute('contenteditable')
+    checkbox.setAttribute('disabled', '')
+  }
+  return `<!doctype html>\n${doc.documentElement.outerHTML}\n`
 }
 
 export function serializeMarkdown(root: HTMLElement): string {

@@ -24,7 +24,7 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await expect(close).toHaveAttribute('type', 'button')
   await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
   await expect(help.locator('dt > span:last-child')).toHaveText([
-    'JigsawMD menu', 'Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading',
+    'JigsawMD menu', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading',
     'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block', 'Edit link',
     'Undo', 'Redo', 'Save',
   ])
@@ -81,6 +81,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
   await page.getByRole('menuitem', { name: 'Markdown help' }).click()
   const help = page.getByRole('dialog', { name: 'Markdown help' })
   const pairs = [
+    ['download-html', '[data-download="html"]'], ['download-markdown', '[data-download="markdown"]'],
     ['bold', '[data-action="bold"]'], ['italic', '[data-action="italic"]'],
     ['strike', '[data-action="strike"]'], ['inline-code', '[data-action="inline-code"]'],
     ['heading', '[data-menu="heading"]'], ['bullet-list', '[data-action="bullet-list"]'],
@@ -110,7 +111,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
   await expect(help.locator('[data-help-icon="brand"] img')).toHaveAttribute('src',
     await page.locator('.brand-trigger img').getAttribute('src') ?? '')
   await expect(help.locator('[data-help-icon="submit"]')).toHaveText('Save')
-  await expect(help.locator('.help-button')).toHaveCount(16)
+  await expect(help.locator('.help-button')).toHaveCount(18)
   const shortcuts = await host.evaluate((element) =>
     [...element.shadowRoot!.querySelectorAll('#help-dialog code')].map((code) => code.textContent))
   for (const shortcut of [

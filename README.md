@@ -2,7 +2,7 @@
 
 JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It has one rich-text editing surface, a formatting toolbar, Markdown typing shortcuts, and undo/redo. The editing engine is implemented with browser APIs; Markdown libraries handle parsing and serialization.
 
-The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
+The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, download actions, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
 
 The interface uses the bundled Ubuntu Regular font, with system fonts as a fallback; document text and code retain their existing fonts. The font is licensed under the Ubuntu Font Licence 1.0; see `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` to load the embedded font.
 
@@ -57,16 +57,21 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
 | `image-error` | Bubbling, composed `CustomEvent` with `{ error }` in `detail`, emitted when image availability, search, selection, upload, or insertion fails. The error is also shown in the component. |
+| `export-error` | Bubbling, composed `CustomEvent<ExportErrorDetail>` with `{ format: 'html' \| 'markdown', error }` in `detail` when preparing or initiating a download fails. The error is also shown in the component. |
 | `link-dialog-open` | Bubbling, composed `CustomEvent<LinkDialogOpenDetail>` emitted each time the link dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific links are available. |
 | `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomLink[] \| PromiseLike<CustomLink[]>`, where each link is `{ text: string, url: string }`. |
 | `image-dialog-open` | Bubbling, composed `CustomEvent<ImageDialogOpenDetail>` emitted each time the image dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific images are available. |
 | `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomImage[] \| PromiseLike<CustomImage[]>`, where each image is `{ alt: string, url: string }`. |
 
-The host owns storage and submission; JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
+The host owns storage and submission; apart from user-initiated local downloads, JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
 
-### Settings and About
+### Logo menu and downloads
 
-The logo menu provides Settings (appearance and spellcheck), Markdown help, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu. Settings apply immediately. Preferences are per instance, with no built-in persistence; an application can save and restore them:
+The logo menu provides Settings (appearance and spellcheck), Markdown help, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
+
+Download HTML creates `document.html`, a standalone UTF-8 HTML document containing the current formatted content. Download Markdown creates `document.md` with the current `getMarkdown()` result. Both downloads are local and do not submit or change the document. HTML is generated from the normalized Markdown using the editor's sanitizer; it does not include the editor interface or styles. Image URLs remain references: images are neither downloaded nor embedded, relative URLs may not work when the file is opened locally, and opening an exported HTML file may request remote images. Browser download settings can prevent or change the resulting download; failures reported by the browser after initiation cannot be detected by the editor.
+
+Settings apply immediately. Preferences are per instance, with no built-in persistence; an application can save and restore them:
 
 ```ts
 const editor = document.querySelector('jigsaw-md')!
