@@ -2,7 +2,7 @@
 
 JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It has one rich-text editing surface, a formatting toolbar, Markdown typing shortcuts, and undo/redo. The editing engine is implemented with browser APIs; Markdown libraries handle parsing and serialization.
 
-The compact toolbar starts with the green Front Crafter logo. Branding is bundled with the component, accessible, and non-interactive.
+The toolbar starts with the Front Crafter logo button, which opens Settings and About.
 
 ## Setup
 
@@ -47,6 +47,9 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | --- | --- |
 | `value: string` | Read the current Markdown or replace the document. Setting it does not emit `input` and resets undo history when the document changes. |
 | `getMarkdown(): string` | Return the current Markdown. |
+| `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
+| `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -57,6 +60,21 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomImage[] \| PromiseLike<CustomImage[]>`, where each image is `{ alt: string, url: string }`. |
 
 The host owns storage and submission; JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
+
+### Settings and About
+
+The logo menu provides Settings (appearance and spellcheck) and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu. Settings apply immediately. Preferences are per instance, with no built-in persistence; an application can save and restore them:
+
+```ts
+const editor = document.querySelector('jigsaw-md')!
+editor.theme = 'dark'
+editor.editorSpellcheck = false
+editor.addEventListener('settings-change', (event) => {
+  console.log(event.detail.theme, event.detail.spellcheck)
+})
+```
+
+The package exports `Theme` and `SettingsChangeDetail`. Programmatic property assignments, including restoring settings, do not emit `settings-change`; only changes made in the Settings dialog do. System color-scheme changes update the appearance without changing the `theme` preference or emitting the event. Invalid property values throw `TypeError`.
 
 ### Specific/custom links
 

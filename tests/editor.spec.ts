@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { JigsawMdElement, CustomLink, CustomImage } from '../src/index'
+import { readFileSync } from 'node:fs'
+
+const version: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 declare global {
   interface Window {
@@ -859,16 +862,17 @@ test('formats multiple blocks from the keyboard with labelled, decorative toolba
   await expect(page.getByRole('button', { name: 'Save' }).locator('svg')).toHaveCount(0)
 })
 
-test('starts the toolbar with compact, non-interactive Front Crafter branding', async ({ page }) => {
+test('starts the toolbar with a compact, keyboard-accessible logo menu', async ({ page }) => {
   const toolbar = page.getByRole('group', { name: 'Formatting toolbar' })
-  const brand = toolbar.getByRole('img', { name: 'Front Crafter', exact: true })
+  const trigger = toolbar.getByRole('button', { name: 'JigsawMD menu' })
+  const brand = trigger.locator('img')
   await expect(brand).toBeVisible()
   await expect(brand).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  await expect(trigger.locator('svg')).toHaveCount(0)
   expect(await brand.evaluate((element) => ({
-    first: element === element.parentElement!.firstElementChild,
+    first: element.closest('.menu-wrap') === element.closest('.toolbar')!.firstElementChild,
     loaded: (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0,
-    tabIndex: (element as HTMLElement).tabIndex,
-  }))).toEqual({ first: true, loaded: true, tabIndex: -1 })
+  }))).toEqual({ first: true, loaded: true })
   const brandBox = (await brand.boundingBox())!
   const bold = page.getByRole('button', { name: 'Bold', exact: true })
   const boldBox = (await bold.boundingBox())!
@@ -880,8 +884,12 @@ test('starts the toolbar with compact, non-interactive Front Crafter branding', 
   await page.getByRole('textbox', { name: 'Markdown editor' }).click()
   await page.keyboard.press('ControlOrMeta+A')
   await bold.focus()
-  await brand.evaluate((element) => (element as HTMLElement).focus())
-  await expect(bold).toBeFocused()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await bold.focus()
   await page.keyboard.press('Enter')
   expect(await markdown(page)).toBe('**Keyboard formatting**')
 })
@@ -892,7 +900,7 @@ test('keeps branded toolbars within narrow layouts and isolates logos across ins
   const toolbars = page.getByRole('group', { name: 'Formatting toolbar' })
   await expect(toolbars).toHaveCount(2)
   for (const toolbar of await toolbars.all()) {
-    const brand = toolbar.getByRole('img', { name: 'Front Crafter', exact: true })
+    const brand = toolbar.getByRole('button', { name: 'JigsawMD menu' }).locator('img')
     await expect(brand).toBeVisible()
     await expect(brand).toHaveAttribute('src', /^data:image\/svg\+xml/)
     const box = (await toolbar.boundingBox())!
@@ -911,6 +919,153 @@ test('keeps branded toolbars within narrow layouts and isolates logos across ins
     const saveBox = (await toolbar.getByRole('button', { name: 'Save' }).boundingBox())!
     expect(saveBox.y).toBeGreaterThan(brandBox.y)
   }
+})
+
+test('navigates the logo menu and restores focus from Settings and About', async ({ page }) => {
+  const trigger = page.getByRole('button', { name: 'JigsawMD menu' })
+  await trigger.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('menuitem', { name: 'About' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  const about = page.getByRole('dialog', { name: 'About JigsawMD' })
+  await expect(about).toBeVisible()
+  await expect(about.getByRole('img', { name: 'Front Crafter' })).toBeVisible()
+  await expect(about).toContainText('Created by Front Crafter · Carl Giesberts')
+  await expect(about).toContainText(`Version ${version}`)
+  await expect(about.getByRole('link', { name: 'JigsawMD on GitHub' })).toHaveAttribute('href', 'https://github.com/Soesah/JigsawMD')
+  await expect(about.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(about).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await expect(settings.getByLabel('Appearance')).toBeFocused()
+  await settings.getByRole('button', { name: 'Close' }).click()
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('keeps logo and table menus exclusive and closes them on outside interaction or reconnect', async ({ page }) => {
+  const logo = page.getByRole('button', { name: 'JigsawMD menu' })
+  const table = page.getByRole('button', { name: 'Table', exact: true })
+  await logo.click()
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeHidden()
+  await expect(logo).toBeFocused()
+  await logo.click()
+  await table.click()
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeHidden()
+  await expect(page.getByRole('menu', { name: 'Table' })).toBeVisible()
+  await logo.click()
+  await expect(page.getByRole('menu', { name: 'Table' })).toBeHidden()
+  await page.getByRole('textbox', { name: 'Markdown editor' }).click()
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeHidden()
+  await logo.click()
+  await page.locator('jigsaw-md').evaluate((element) => { element.remove(); document.body.append(element) })
+  await expect(logo).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeHidden()
+  await logo.click()
+  await expect(page.getByRole('menu', { name: 'JigsawMD' })).toBeVisible()
+})
+
+test('applies system, dark and light appearance to the editor, menus, and dialogs', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  const host = page.locator('jigsaw-md')
+  await expect(host).toHaveAttribute('data-color-scheme', 'light')
+  await page.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  const appearance = page.getByLabel('Appearance')
+  await expect(appearance).toHaveValue('system')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(host).toHaveAttribute('data-color-scheme', 'dark')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await expect(appearance).toHaveCSS('color', 'rgb(230, 237, 243)')
+  await appearance.selectOption('light')
+  await expect(host).toHaveAttribute('data-color-scheme', 'light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(host).toHaveAttribute('data-color-scheme', 'light')
+  await appearance.selectOption('dark')
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveCSS('color', 'rgb(230, 237, 243)')
+  await page.getByRole('button', { name: 'Table', exact: true }).click()
+  await expect(page.getByRole('menu', { name: 'Table' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit link' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await expect(page.getByLabel('Link URL')).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await page.getByRole('dialog', { name: 'Edit link' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit image' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await page.getByRole('dialog', { name: 'Edit image' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await page.getByRole('menuitem', { name: 'About' }).click()
+  await expect(page.getByRole('dialog', { name: 'About JigsawMD' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+})
+
+test('emits typed user settings changes, preserves host semantics, and isolates instances', async ({ page }) => {
+  await page.evaluate(() => {
+    const first = document.querySelector('jigsaw-md')!
+    const second = document.createElement('jigsaw-md')
+    document.body.append(second)
+    const events: { theme: string; spellcheck: boolean; bubbles: boolean; composed: boolean }[] = []
+    document.addEventListener('settings-change', (event) => {
+      if (event instanceof CustomEvent) events.push({ ...event.detail, bubbles: event.bubbles, composed: event.composed })
+    })
+    Object.assign(window, { settingsEvents: events })
+    first.theme = 'dark'
+    first.editorSpellcheck = false
+  })
+  const first = page.locator('jigsaw-md').first()
+  const second = page.locator('jigsaw-md').nth(1)
+  await expect(first).toHaveAttribute('data-color-scheme', 'dark')
+  await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
+  expect(await second.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'system', spellcheck: true })
+  expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([])
+  await first.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await first.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(first.getByLabel('Appearance')).toHaveValue('dark')
+  await expect(first.getByLabel('Enable spellcheck')).not.toBeChecked()
+  await first.getByLabel('Appearance').selectOption('light')
+  await first.getByLabel('Enable spellcheck').check()
+  expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([
+    { theme: 'light', spellcheck: false, bubbles: true, composed: true },
+    { theme: 'light', spellcheck: true, bubbles: true, composed: true },
+  ])
+  expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'light', spellcheck: true })
+  await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'true')
+  await first.evaluate((element) => {
+    ;(element as JigsawMdElement).theme = 'system'
+    ;(element as JigsawMdElement).editorSpellcheck = false
+    element.remove()
+    document.body.prepend(element)
+  })
+  expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'system', spellcheck: false })
+  expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toHaveLength(2)
+})
+
+test('supports settings assigned before registration and rejects invalid preferences', async ({ page }) => {
+  await page.route('**/settings-pre-upgrade', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<jigsaw-md></jigsaw-md>
+      <script>const e = document.querySelector('jigsaw-md'); e.theme = 'dark'; e.editorSpellcheck = false</script>
+      <script type="module" src="/src/index.ts"></script>`,
+  }))
+  await page.goto('/settings-pre-upgrade')
+  const editor = page.locator('jigsaw-md')
+  await expect(editor).toHaveAttribute('data-color-scheme', 'dark')
+  await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
+  const errors = await editor.evaluate((element) => {
+    const results: boolean[] = []
+    try { Reflect.set(element, 'theme', 'sepia') } catch (error) { results.push(error instanceof TypeError) }
+    try { Reflect.set(element, 'editorSpellcheck', 'yes') } catch (error) { results.push(error instanceof TypeError) }
+    return results
+  })
+  expect(errors).toEqual([true, true])
 })
 
 test('edits existing link text and URL without losing unchanged formatting', async ({ page }) => {

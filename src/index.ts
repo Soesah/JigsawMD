@@ -1,11 +1,14 @@
 import { EditorEngine, type EditorAction } from './editor'
 import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
 import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
+import { SettingsDialog, type Theme, type SettingsChangeDetail } from './dialogs/settings-dialog'
+import { AboutDialog } from './dialogs/about-dialog'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
 
 export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
+export type { Theme, SettingsChangeDetail } from './dialogs/settings-dialog'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 
@@ -68,6 +71,11 @@ export class JigsawMdElement extends HTMLElement {
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
   private readonly imageDialog: ImageDialog
+  private readonly settingsDialog: SettingsDialog
+  private readonly aboutDialog: AboutDialog
+  private themeValue: Theme = 'system'
+  private spellcheckValue = true
+  private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
   private pendingValue = ''
@@ -81,7 +89,16 @@ export class JigsawMdElement extends HTMLElement {
       <style>${styles}</style>
       <div class="shell">
         <div class="toolbar" part="toolbar" role="group" aria-label="Formatting toolbar">
-          <img class="brand" src="${frontCrafterLogo}" alt="Front Crafter" width="28" height="28" draggable="false">
+          <div class="menu-wrap brand-wrap">
+            <button type="button" class="menu-trigger brand-trigger" data-menu="brand" aria-label="JigsawMD menu"
+              title="JigsawMD menu" aria-haspopup="menu" aria-expanded="false">
+              <img class="brand" src="${frontCrafterLogo}" alt="" width="28" height="28" draggable="false">
+            </button>
+            <div class="menu" role="menu" aria-label="JigsawMD" hidden>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">Settings</button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">About</button>
+            </div>
+          </div>
           ${controls.map(({ action, label, toggle }) =>
             `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
           <div class="menu-wrap">
@@ -105,6 +122,15 @@ export class JigsawMdElement extends HTMLElement {
     this.editorNode = shadow.querySelector('.editor')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
+    this.settingsDialog = new SettingsDialog((settings) => {
+      if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck) return
+      this.theme = settings.theme
+      this.editorSpellcheck = settings.spellcheck
+      this.dispatchEvent(new CustomEvent<SettingsChangeDetail>('settings-change', {
+        bubbles: true, composed: true, detail: this.settings,
+      }))
+    })
+    this.aboutDialog = new AboutDialog()
     this.linkDialog = new LinkDialog(() => this.engine)
     this.imageDialog = new ImageDialog({
       getEngine: () => this.engine,
@@ -119,15 +145,21 @@ export class JigsawMdElement extends HTMLElement {
         }))
       },
     })
-    shadow.append(this.linkDialog.element, this.imageDialog.element)
+    shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.aboutDialog.element)
   }
 
   connectedCallback(): void {
     if (this.engine) return
     this.upgradeProperty('value')
     this.upgradeProperty('selectImage')
+    this.upgradeProperty('theme')
+    this.upgradeProperty('editorSpellcheck')
     this.listeners = new AbortController()
     const signal = this.listeners.signal
+    this.colorPreference = window.matchMedia('(prefers-color-scheme: dark)')
+    this.colorPreference.addEventListener('change', this.onColorPreferenceChange, { signal })
+    this.updateTheme()
+    this.editorNode.spellcheck = this.spellcheckValue
     this.engine = new EditorEngine(this.editorNode, () => {
       this.pendingValue = this.getMarkdown()
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
@@ -135,42 +167,65 @@ export class JigsawMdElement extends HTMLElement {
     this.engine.setMarkdown(this.pendingValue)
     this.linkDialog.connect(signal)
     this.imageDialog.connect(signal)
+    this.settingsDialog.connect(signal)
+    this.aboutDialog.connect(signal)
     this.toolbar.addEventListener('pointerdown', (event) => {
       if ((event.target as Element).closest('button')) event.preventDefault()
     }, { signal })
-    const menuButton = this.toolbar.querySelector<HTMLButtonElement>('.menu-trigger')!
-    const menu = this.toolbar.querySelector<HTMLElement>('.menu')!
-    const items = () => [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
-    const setMenu = (open: boolean, focus?: 'first' | 'last' | 'trigger') => {
-      menu.hidden = !open
-      menuButton.setAttribute('aria-expanded', String(open))
-      if (open) this.updateControls()
-      if (focus === 'trigger') menuButton.focus()
-      else if (focus) (focus === 'first' ? items()[0] : items().at(-1))?.focus()
-    }
-    menuButton.addEventListener('click', () => setMenu(menu.hidden), { signal })
-    menuButton.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault()
-        setMenu(true, event.key === 'ArrowDown' ? 'first' : 'last')
+    const menus = [...this.toolbar.querySelectorAll<HTMLElement>('.menu-wrap')].map((wrap) => {
+      const button = wrap.querySelector<HTMLButtonElement>('.menu-trigger')!
+      const menu = wrap.querySelector<HTMLElement>('.menu')!
+      return { wrap, button, menu }
+    })
+    const setMenu = (entry: typeof menus[number], open: boolean, focus?: 'first' | 'last' | 'trigger') => {
+      if (open) {
+        for (const other of menus) if (other !== entry) setMenu(other, false)
+        this.updateControls()
       }
-    }, { signal })
-    menu.addEventListener('keydown', (event) => {
-      const list = items()
-      const index = list.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
-      const move = (to: number) => { event.preventDefault(); list[(to + list.length) % list.length]?.focus() }
-      if (event.key === 'ArrowDown') move(index + 1)
-      else if (event.key === 'ArrowUp') move(index < 0 ? -1 : index - 1)
-      else if (event.key === 'Home') move(0)
-      else if (event.key === 'End') move(-1)
-      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMenu(false, 'trigger') }
-      else if (event.key === 'Tab') setMenu(false)
-    }, { signal })
+      entry.menu.hidden = !open
+      entry.button.setAttribute('aria-expanded', String(open))
+      const items = [...entry.menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+      if (focus === 'trigger') entry.button.focus()
+      else if (focus) (focus === 'first' ? items[0] : items.at(-1))?.focus()
+    }
+    for (const entry of menus) {
+      entry.button.addEventListener('click', (event) => {
+        const opening = entry.menu.hidden
+        setMenu(entry, opening, opening ? 'first' : event.detail === 0 ? 'trigger' : undefined)
+      }, { signal })
+      entry.button.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          setMenu(entry, true, event.key === 'ArrowDown' ? 'first' : 'last')
+        }
+      }, { signal })
+      entry.menu.addEventListener('keydown', (event) => {
+        const list = [...entry.menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+        const index = list.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
+        const move = (to: number) => { event.preventDefault(); list[(to + list.length) % list.length]?.focus() }
+        if (event.key === 'ArrowDown') move(index + 1)
+        else if (event.key === 'ArrowUp') move(index < 0 ? -1 : index - 1)
+        else if (event.key === 'Home') move(0)
+        else if (event.key === 'End') move(-1)
+        else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMenu(entry, false, 'trigger') }
+        else if (event.key === 'Tab') setMenu(entry, false, 'trigger')
+      }, { signal })
+    }
     this.shadowRoot!.addEventListener('pointerdown', (event) => {
-      if (!menu.hidden && !(event.target as Element).closest?.('.menu-wrap')) setMenu(false)
+      for (const entry of menus) {
+        if (!entry.menu.hidden && !entry.wrap.contains(event.target as Node)) setMenu(entry, false)
+      }
     }, { signal })
     this.toolbar.addEventListener('click', (event) => {
       if ((event.target as Element).closest('.menu-trigger')) return
+      const dialogButton = (event.target as Element).closest<HTMLButtonElement>('button[data-dialog-open]')
+      if (dialogButton) {
+        const entry = menus.find((item) => item.menu.contains(dialogButton))!
+        setMenu(entry, false, 'trigger')
+        if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings)
+        else this.aboutDialog.open()
+        return
+      }
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
       if (!button || button.disabled) return
       const action = button.dataset.action!
@@ -180,9 +235,10 @@ export class JigsawMdElement extends HTMLElement {
       else if (action === 'image') this.imageDialog.open()
       else if (action === 'submit') this.submit()
       else {
-        const keyboard = menu.contains(button) && this.shadowRoot!.activeElement === button
+        const entry = menus.find((item) => item.menu.contains(button))
+        const keyboard = !!entry && this.shadowRoot!.activeElement === button
         this.engine?.action(action as EditorAction)
-        if (menu.contains(button)) setMenu(false, keyboard ? 'trigger' : undefined)
+        if (entry) setMenu(entry, false, keyboard ? 'trigger' : undefined)
       }
       this.updateControls()
     }, { signal })
@@ -190,7 +246,8 @@ export class JigsawMdElement extends HTMLElement {
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
-          !this.linkDialog.element.open && !this.imageDialog.element.open) {
+          !this.linkDialog.element.open && !this.imageDialog.element.open &&
+          !this.settingsDialog.element.open && !this.aboutDialog.element.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -204,22 +261,35 @@ export class JigsawMdElement extends HTMLElement {
     this.generation++
     this.linkDialog.close()
     this.imageDialog.close()
+    this.settingsDialog.close()
+    this.aboutDialog.close()
+    for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
+    for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
     this.listeners?.abort()
     this.listeners = null
+    this.colorPreference = null
     this.engine.destroy()
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'theme' | 'editorSpellcheck'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
     if (name === 'value') {
       const value = this.value
       Reflect.deleteProperty(this, name)
       this.value = value
-    } else {
+    } else if (name === 'selectImage') {
       const callback = this.selectImage
       Reflect.deleteProperty(this, name)
       this.selectImage = callback
+    } else if (name === 'theme') {
+      const value = this.theme
+      Reflect.deleteProperty(this, name)
+      this.theme = value
+    } else {
+      const value = this.editorSpellcheck
+      Reflect.deleteProperty(this, name)
+      this.editorSpellcheck = value
     }
   }
 
@@ -241,6 +311,35 @@ export class JigsawMdElement extends HTMLElement {
     if (callback !== null && typeof callback !== 'function') throw new TypeError('selectImage must be a function or null.')
     this.imageSelector = callback
     this.updateControls()
+  }
+
+  get theme(): Theme { return this.themeValue }
+  set theme(value: Theme) {
+    if (value !== 'system' && value !== 'light' && value !== 'dark') throw new TypeError('theme must be system, light, or dark.')
+    this.themeValue = value
+    if (this.isConnected) this.updateTheme()
+    this.settingsDialog.update(this.settings)
+  }
+
+  get editorSpellcheck(): boolean { return this.spellcheckValue }
+  set editorSpellcheck(value: boolean) {
+    if (typeof value !== 'boolean') throw new TypeError('editorSpellcheck must be a boolean.')
+    this.spellcheckValue = value
+    this.editorNode.spellcheck = value
+    this.settingsDialog.update(this.settings)
+  }
+
+  private get settings(): SettingsChangeDetail {
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue }
+  }
+
+  private readonly onColorPreferenceChange = (): void => {
+    if (this.themeValue === 'system') this.updateTheme()
+  }
+
+  private updateTheme(): void {
+    const dark = this.themeValue === 'dark' || (this.themeValue === 'system' && !!this.colorPreference?.matches)
+    this.setAttribute('data-color-scheme', dark ? 'dark' : 'light')
   }
 
   getMarkdown(): string { return this.engine?.getMarkdown() ?? this.pendingValue }
@@ -274,6 +373,7 @@ export class JigsawMdElement extends HTMLElement {
 }
 
 export interface JigsawMdElement {
+  addEventListener(type: 'settings-change', listener: (event: CustomEvent<SettingsChangeDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'link-dialog-open', listener: (event: CustomEvent<LinkDialogOpenDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'link-search', listener: (event: CustomEvent<LinkSearchDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'image-dialog-open', listener: (event: CustomEvent<ImageDialogOpenDetail>) => void, options?: boolean | AddEventListenerOptions): void
