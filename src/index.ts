@@ -3,8 +3,8 @@ import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './
 import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
 import styles from './style.css?inline'
 
-export type { ImageSelector, SpecificImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
-export type { SpecificLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
+export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
+export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 

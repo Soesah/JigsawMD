@@ -1,13 +1,13 @@
 import type { EditorEngine } from '../editor'
 import { requestResponse } from './request-response'
 
-export type SpecificLink = { text: string; url: string }
+export type CustomLink = { text: string; url: string }
 export type LinkDialogOpenDetail = {
   respondWith: (available: boolean | PromiseLike<boolean>) => void
 }
 export type LinkSearchDetail = {
   query: string
-  respondWith: (links: SpecificLink[] | PromiseLike<SpecificLink[]>) => void
+  respondWith: (links: CustomLink[] | PromiseLike<CustomLink[]>) => void
 }
 
 export class LinkDialog {
@@ -187,7 +187,7 @@ export class LinkDialog {
     this.error.textContent = ''
     this.searchStatus.textContent = 'Searching links...'
     try {
-      const links = await requestResponse<SpecificLink[]>(this.element, 'link-search', { query: this.search.value })
+      const links = await requestResponse<CustomLink[]>(this.element, 'link-search', { query: this.search.value })
       if (this.searchRequest !== request || !this.element.open) return
       if (links === undefined) throw new Error('No specific link search provider responded.')
       if (!Array.isArray(links) || links.some((link) =>

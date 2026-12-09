@@ -50,9 +50,9 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
 | `image-error` | Bubbling, composed `CustomEvent` with `{ error }` in `detail`, emitted when image availability, search, selection, upload, or insertion fails. The error is also shown in the component. |
 | `link-dialog-open` | Bubbling, composed `CustomEvent<LinkDialogOpenDetail>` emitted each time the link dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific links are available. |
-| `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `SpecificLink[] \| PromiseLike<SpecificLink[]>`, where each link is `{ text: string, url: string }`. |
+| `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomLink[] \| PromiseLike<CustomLink[]>`, where each link is `{ text: string, url: string }`. |
 | `image-dialog-open` | Bubbling, composed `CustomEvent<ImageDialogOpenDetail>` emitted each time the image dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific images are available. |
-| `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `SpecificImage[] \| PromiseLike<SpecificImage[]>`, where each image is `{ alt: string, url: string }`. |
+| `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomImage[] \| PromiseLike<CustomImage[]>`, where each image is `{ alt: string, url: string }`. |
 
 The host owns storage and submission; JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
 
@@ -62,7 +62,7 @@ The standard manual link dialog works without a provider. Respond with `true` to
 
 ```ts
 import 'jigsaw-md'
-import type { SpecificLink } from 'jigsaw-md'
+import type { CustomLink } from 'jigsaw-md'
 
 const editor = document.querySelector('jigsaw-md')!
 
@@ -74,14 +74,14 @@ editor.addEventListener('link-search', (event) => {
   event.detail.respondWith(findLinks(event.detail.query))
 })
 
-async function findLinks(query: string): Promise<SpecificLink[]> {
+async function findLinks(query: string): Promise<CustomLink[]> {
   const response = await fetch(`/api/links?q=${encodeURIComponent(query)}`)
   if (!response.ok) throw new Error('Unable to search links.')
   return response.json()
 }
 ```
 
-Call `respondWith()` synchronously in the listener, passing a value or a promise for the asynchronous work (do not await before calling it). Only one listener may respond to each request, once; late or duplicate calls throw `InvalidStateError`. The package exports `SpecificLink`, `LinkDialogOpenDetail`, and `LinkSearchDetail`, and provides typed `addEventListener` overloads.
+Call `respondWith()` synchronously in the listener, passing a value or a promise for the asynchronous work (do not await before calling it). Only one listener may respond to each request, once; late or duplicate calls throw `InvalidStateError`. The package exports `CustomLink`, `LinkDialogOpenDetail`, and `LinkSearchDetail`, and provides typed `addEventListener` overloads.
 
 Opening the Specific tab searches with the current query, initially `""`; each search-field edit sends another request. Enter retries the current search. Results from superseded searches or closed dialogs are ignored. Loading and empty states are announced; rejected promises, invalid responses, and missing search providers show an error instead of an empty result. Availability errors leave manual entry usable.
 
@@ -93,7 +93,7 @@ The image picker follows the same event/`respondWith()` contract as links. Respo
 
 ```ts
 import 'jigsaw-md'
-import type { SpecificImage } from 'jigsaw-md'
+import type { CustomImage } from 'jigsaw-md'
 
 const editor = document.querySelector('jigsaw-md')!
 
@@ -105,14 +105,14 @@ editor.addEventListener('image-search', (event) => {
   event.detail.respondWith(findImages(event.detail.query))
 })
 
-async function findImages(query: string): Promise<SpecificImage[]> {
+async function findImages(query: string): Promise<CustomImage[]> {
   const response = await fetch(`/api/images?q=${encodeURIComponent(query)}`)
   if (!response.ok) throw new Error('Unable to search images.')
   return response.json()
 }
 ```
 
-The package exports `SpecificImage`, `ImageDialogOpenDetail`, and `ImageSearchDetail` with typed listeners. Call `respondWith()` synchronously and pass the asynchronous promise, once per event. Late or duplicate responses throw `InvalidStateError`. The Specific tab searches the current query, initially `""`, and every field edit requests new results; Enter retries. Loading and empty states are announced. Rejections, malformed responses, and missing search providers are shown as errors and emit `image-error`.
+The package exports `CustomImage`, `ImageDialogOpenDetail`, and `ImageSearchDetail` with typed listeners. Call `respondWith()` synchronously and pass the asynchronous promise, once per event. Late or duplicate responses throw `InvalidStateError`. The Specific tab searches the current query, initially `""`, and every field edit requests new results; Enter retries. Loading and empty states are announced. Rejections, malformed responses, and missing search providers are shown as errors and emit `image-error`.
 
 Selecting a result populates its URL and alt text. The URL remains read-only, as in the upload flow; the alt text is editable and may be empty for decorative images. Apply image inserts at the saved selection or replaces the selected image. Only HTTP(S) and relative image URLs are accepted. Standard continues to use `selectImage` for choosing or uploading a file, without replacing the entered alt text. Uploads disable source switching until they finish or are cancelled.
 

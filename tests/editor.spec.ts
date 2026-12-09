@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { JigsawMdElement, SpecificLink, SpecificImage } from '../src/index'
+import type { JigsawMdElement, CustomLink, CustomImage } from '../src/index'
 
 declare global {
   interface Window {
@@ -7,7 +7,7 @@ declare global {
     failLinkAvailability: (error: Error) => void
     linkRequests: {
       query: string
-      resolve: (links: SpecificLink[]) => void
+      resolve: (links: CustomLink[]) => void
       reject: (error: Error) => void
     }[]
     linkEvents: { name: string; bubbles: boolean; composed: boolean }[]
@@ -16,7 +16,7 @@ declare global {
     oldImageAvailability: (available: boolean) => void
     imageRequests: {
       query: string
-      resolve: (images: SpecificImage[]) => void
+      resolve: (images: CustomImage[]) => void
       reject: (error: Error) => void
     }[]
     imagePickerEvents: { name: string; bubbles: boolean; composed: boolean }[]
@@ -36,7 +36,7 @@ async function installLinkProvider(page: Page): Promise<void> {
       }))
     })
     editor.addEventListener('link-search', (event) => {
-      event.detail.respondWith(new Promise<SpecificLink[]>((resolve, reject) => {
+      event.detail.respondWith(new Promise<CustomLink[]>((resolve, reject) => {
         window.linkRequests.push({ query: event.detail.query, resolve, reject })
       }))
     })
@@ -68,7 +68,7 @@ async function installImageProvider(page: Page): Promise<void> {
       }))
     })
     editor.addEventListener('image-search', (event) => {
-      event.detail.respondWith(new Promise<SpecificImage[]>((resolve, reject) => {
+      event.detail.respondWith(new Promise<CustomImage[]>((resolve, reject) => {
         window.imageRequests.push({ query: event.detail.query, resolve, reject })
       }))
     })
@@ -268,7 +268,7 @@ test('reports provider failures and malformed results instead of showing an empt
   await expect(page.locator('#link-dialog .error')).toHaveText('Search failed')
   await expect(page.getByRole('status')).toBeEmpty()
   await page.getByLabel('Search specific links').fill('retry')
-  await page.evaluate(() => window.linkRequests[1].resolve([{ text: 'Missing URL' }] as SpecificLink[]))
+  await page.evaluate(() => window.linkRequests[1].resolve([{ text: 'Missing URL' }] as CustomLink[]))
   await expect(page.locator('#link-dialog .error')).toContainText('text and url strings')
   await page.getByLabel('Search specific links').press('Enter')
   await page.evaluate(() => window.linkRequests[2].resolve([]))
@@ -562,7 +562,7 @@ test('reports image availability and search failures, validates results, and sup
   await expect(page.locator('#image-dialog .error')).toHaveText('Image search failed')
   await expect(page.getByRole('status')).toBeEmpty()
   await page.getByLabel('Search specific images').fill('retry')
-  await page.evaluate(() => window.imageRequests[1].resolve([{ url: '/missing-alt.png' }] as SpecificImage[]))
+  await page.evaluate(() => window.imageRequests[1].resolve([{ url: '/missing-alt.png' }] as CustomImage[]))
   await expect(page.locator('#image-dialog .error')).toContainText('alt and url strings')
   await page.getByLabel('Search specific images').press('Enter')
   await page.evaluate(() => window.imageRequests[2].resolve([]))

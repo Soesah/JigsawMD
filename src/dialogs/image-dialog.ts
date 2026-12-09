@@ -3,13 +3,13 @@ import { safeUrl } from '../markdown'
 import { requestResponse } from './request-response'
 
 export type ImageSelector = () => string | null | Promise<string | null>
-export type SpecificImage = { alt: string; url: string }
+export type CustomImage = { alt: string; url: string }
 export type ImageDialogOpenDetail = {
   respondWith: (available: boolean | PromiseLike<boolean>) => void
 }
 export type ImageSearchDetail = {
   query: string
-  respondWith: (images: SpecificImage[] | PromiseLike<SpecificImage[]>) => void
+  respondWith: (images: CustomImage[] | PromiseLike<CustomImage[]>) => void
 }
 
 type ImageDialogOptions = {
@@ -229,7 +229,7 @@ export class ImageDialog {
     this.error.textContent = ''
     this.searchStatus.textContent = 'Searching images...'
     try {
-      const images = await requestResponse<SpecificImage[]>(this.element, 'image-search', { query: this.search.value })
+      const images = await requestResponse<CustomImage[]>(this.element, 'image-search', { query: this.search.value })
       if (this.searchRequest !== request || !this.element.open) return
       this.assertDocument()
       if (images === undefined) throw new Error('No specific image search provider responded.')
