@@ -19,6 +19,9 @@ const controls: { action: EditorAction; label: string; toggle?: boolean }[] = [
   { action: 'ordered-list', label: 'Numbered list', toggle: true },
   { action: 'quote', label: 'Blockquote', toggle: true },
   { action: 'code-block', label: 'Code block', toggle: true },
+]
+
+const tableControls: { action: EditorAction; label: string }[] = [
   { action: 'table', label: 'Insert table' },
   { action: 'add-row', label: 'Add table row' },
   { action: 'delete-row', label: 'Delete table row' },
@@ -45,6 +48,7 @@ const icons: Record<string, string> = {
   'add-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-2 1v6m-3-3h6"/>',
   'delete-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-4 4h6"/>',
   'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   link: '<path d="M10 14 14 10m-5.5 7H7a4 4 0 0 1 0-8h3m4 6h3a4 4 0 0 0 0-8h-1.5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',
   undo: '<path d="M9 8 5 12l4 4M5 12h8c4 0 6 2 6 5"/>',
@@ -77,6 +81,14 @@ export class JigsawMdElement extends HTMLElement {
         <div class="toolbar" part="toolbar" role="group" aria-label="Formatting toolbar">
           ${controls.map(({ action, label, toggle }) =>
             `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+          <div class="menu-wrap">
+            <button type="button" class="menu-trigger" data-menu="table" aria-label="Table" title="Table"
+              aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
+            <div class="menu" role="menu" aria-label="Table" hidden>
+              ${tableControls.map(({ action, label }) =>
+                `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" aria-label="${label}">${icon(action)}<span>${label}</span></button>`).join('')}
+            </div>
+          </div>
           <button type="button" data-action="link" aria-label="Edit link" title="Edit link">${icon('link')}</button>
           <button type="button" data-action="image" aria-label="Insert image" title="Insert image">${icon('image')}</button>
           <button type="button" data-action="undo" aria-label="Undo" title="Undo">${icon('undo')}</button>
@@ -123,7 +135,39 @@ export class JigsawMdElement extends HTMLElement {
     this.toolbar.addEventListener('pointerdown', (event) => {
       if ((event.target as Element).closest('button')) event.preventDefault()
     }, { signal })
+    const menuButton = this.toolbar.querySelector<HTMLButtonElement>('.menu-trigger')!
+    const menu = this.toolbar.querySelector<HTMLElement>('.menu')!
+    const items = () => [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    const setMenu = (open: boolean, focus?: 'first' | 'last' | 'trigger') => {
+      menu.hidden = !open
+      menuButton.setAttribute('aria-expanded', String(open))
+      if (open) this.updateControls()
+      if (focus === 'trigger') menuButton.focus()
+      else if (focus) (focus === 'first' ? items()[0] : items().at(-1))?.focus()
+    }
+    menuButton.addEventListener('click', () => setMenu(menu.hidden), { signal })
+    menuButton.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        setMenu(true, event.key === 'ArrowDown' ? 'first' : 'last')
+      }
+    }, { signal })
+    menu.addEventListener('keydown', (event) => {
+      const list = items()
+      const index = list.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
+      const move = (to: number) => { event.preventDefault(); list[(to + list.length) % list.length]?.focus() }
+      if (event.key === 'ArrowDown') move(index + 1)
+      else if (event.key === 'ArrowUp') move(index < 0 ? -1 : index - 1)
+      else if (event.key === 'Home') move(0)
+      else if (event.key === 'End') move(-1)
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMenu(false, 'trigger') }
+      else if (event.key === 'Tab') setMenu(false)
+    }, { signal })
+    this.shadowRoot!.addEventListener('pointerdown', (event) => {
+      if (!menu.hidden && !(event.target as Element).closest?.('.menu-wrap')) setMenu(false)
+    }, { signal })
     this.toolbar.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('.menu-trigger')) return
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
       if (!button || button.disabled) return
       const action = button.dataset.action!
@@ -132,7 +176,11 @@ export class JigsawMdElement extends HTMLElement {
       else if (action === 'link') this.linkDialog.open()
       else if (action === 'image') this.imageDialog.open()
       else if (action === 'submit') this.submit()
-      else this.engine?.action(action as EditorAction)
+      else {
+        const keyboard = menu.contains(button) && this.shadowRoot!.activeElement === button
+        this.engine?.action(action as EditorAction)
+        if (menu.contains(button)) setMenu(false, keyboard ? 'trigger' : undefined)
+      }
       this.updateControls()
     }, { signal })
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })

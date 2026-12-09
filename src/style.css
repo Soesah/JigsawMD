@@ -36,8 +36,17 @@ button:hover:not(:disabled) { background: #e6ebf0; }
 button[aria-pressed="true"] { background: #d7e8ff; border-color: #8dbaff; }
 button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
-.toolbar [data-action="h1"], .toolbar [data-action="bullet-list"], .toolbar [data-action="table"],
+.toolbar [data-action="h1"], .toolbar [data-action="bullet-list"], .toolbar .menu-wrap,
 .toolbar [data-action="link"], .toolbar [data-action="undo"] { margin-left: 5px; }
+.menu-wrap { position: relative; margin-left: 5px; }
+.toolbar .menu-trigger { gap: 2px; }
+.toolbar .menu-trigger svg + svg { width: 12px; height: 12px; }
+.menu {
+  position: absolute; z-index: 10; top: 100%; left: 0; min-width: 190px; margin-top: 2px; padding: 4px;
+  border: 1px solid #d5dce3; border-radius: 6px; background: white; box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+.menu[hidden] { display: none; }
+.toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; white-space: nowrap; text-align: left; }
 .toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
 button:focus-visible, input:focus-visible, .editor:focus-visible {
   outline: 2px solid #0969da;

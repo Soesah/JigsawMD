@@ -54,7 +54,7 @@ The host owns storage and submission; JigsawMD does not save documents or upload
 
 ## Editing and Markdown
 
-The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog calls the host to select or upload an image and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. The table controls insert a header and rows and add or remove rows and columns. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
+The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog calls the host to select or upload an image and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. The Table dropdown menu inserts a table and adds or removes rows, columns, or the whole table; row and column actions are enabled only when the selection is inside a table. Use Arrow keys, Home/End, Enter, and Escape to operate the menu. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 
 At the start of a paragraph, type one of these markers followed by a space:
 
