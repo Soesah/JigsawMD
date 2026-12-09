@@ -60,6 +60,8 @@ const icons: Record<string, string> = {
   'delete-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-4 4h6"/>',
   'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   link: '<path d="M10 14 14 10m-5.5 7H7a4 4 0 0 1 0-8h3m4 6h3a4 4 0 0 0 0-8h-1.5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',
   undo: '<path d="M9 8 5 12l4 4M5 12h8c4 0 6 2 6 5"/>',
@@ -101,8 +103,8 @@ export class JigsawMdElement extends HTMLElement {
               <img class="brand" src="${frontCrafterLogo}" alt="" width="28" height="28" draggable="false">
             </button>
             <div class="menu" role="menu" aria-label="JigsawMD" hidden>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">Settings</button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">About</button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span>Settings</span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
             </div>
           </div>
           ${controls.slice(0, 4).map(({ action, label, toggle }) =>
