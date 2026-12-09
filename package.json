@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A framework-agnostic WYSIWYG Markdown editor",
   "type": "module",
-  "files": ["dist"],
+  "files": ["dist", "src/fonts/LICENCE.txt", "src/fonts/NOTICE.txt"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

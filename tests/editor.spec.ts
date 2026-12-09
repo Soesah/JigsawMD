@@ -1172,6 +1172,31 @@ test('applies system, dark and light appearance to the editor, menus, and dialog
   await expect(page.getByRole('dialog', { name: 'About JigsawMD' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
 })
 
+test('loads bundled Ubuntu for interface controls without changing document or code fonts', async ({ page }) => {
+  await setValue(page, 'Document with `code`')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  const loaded = await page.evaluate(async () => {
+    const faces = await document.fonts.load('14px "JigsawMD Ubuntu"')
+    return faces.map((face) => ({ family: face.family.replaceAll('"', ''), status: face.status, weight: face.weight }))
+  })
+  expect(loaded).toEqual([{ family: 'JigsawMD Ubuntu', status: 'loaded', weight: '400' }])
+  await expect(page.getByRole('button', { name: 'Bold', exact: true })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
+  await expect(editor).toHaveCSS('font-family', 'system-ui, sans-serif')
+  await expect(editor.locator('code')).toHaveCSS('font-family', /ui-monospace/)
+  await page.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(page.getByLabel('Appearance')).toHaveCSS('font-family', /JigsawMD Ubuntu/)
+  const count = await page.evaluate(() => {
+    const another = document.createElement('jigsaw-md')
+    document.body.append(another)
+    another.remove()
+    document.body.append(another)
+    return [...document.fonts].filter((face) => face.family.replaceAll('"', '') === 'JigsawMD Ubuntu').length
+  })
+  expect(count).toBe(1)
+})
+
 test('emits typed user settings changes, preserves host semantics, and isolates instances', async ({ page }) => {
   await page.evaluate(() => {
     const first = document.querySelector('jigsaw-md')!

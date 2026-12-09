@@ -7,12 +7,22 @@ import { HelpDialog } from './dialogs/help-dialog'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
+import ubuntuRegular from './fonts/ubuntu-regular.woff2?inline'
 
 export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
+
+const fontDocuments = new WeakSet<Document>()
+function registerInterfaceFont(doc: Document): void {
+  if (fontDocuments.has(doc) || !doc.fonts || typeof FontFace === 'undefined') return
+  doc.fonts.add(new FontFace('JigsawMD Ubuntu', `url("${ubuntuRegular}")`, {
+    style: 'normal', weight: '400', display: 'swap',
+  }))
+  fontDocuments.add(doc)
+}
 
 const controls: { action: EditorAction; label: string; toggle?: boolean }[] = [
   { action: 'bold', label: 'Bold', toggle: true },
@@ -186,6 +196,7 @@ export class JigsawMdElement extends HTMLElement {
 
   connectedCallback(): void {
     if (this.engine) return
+    registerInterfaceFont(this.ownerDocument)
     this.upgradeProperty('value')
     this.upgradeProperty('selectImage')
     this.upgradeProperty('settings')

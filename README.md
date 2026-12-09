@@ -4,6 +4,8 @@ JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for e
 
 The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
 
+The interface uses the bundled Ubuntu Regular font, with system fonts as a fallback; document text and code retain their existing fonts. The font is licensed under the Ubuntu Font Licence 1.0; see `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` to load the embedded font.
+
 ## Setup
 
 From this repository, install dependencies and build the package:
