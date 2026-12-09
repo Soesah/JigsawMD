@@ -1,4 +1,5 @@
 import { cleanHtml, renderMarkdown, safeUrl, serializeMarkdown } from './markdown'
+import { actionFeature, type EditorFeature } from './settings'
 
 type Point = { path: number[]; offset: number }
 type Bookmark = { anchor: Point; focus: Point }
@@ -48,6 +49,62 @@ function closest(node: Node | null, selector: string, root: HTMLElement): HTMLEl
   return found && root.contains(found) && found !== root ? found : null
 }
 
+function restrictPaste(fragment: DocumentFragment, disabled: (feature: EditorFeature) => boolean): void {
+  const marks: [string, EditorFeature][] = [
+    ['strong', 'bold'], ['em', 'italic'], ['del', 'strike'], ['a', 'link'],
+  ]
+  for (const [selector, feature] of marks) {
+    if (disabled(feature)) {
+      for (const element of fragment.querySelectorAll(selector)) element.replaceWith(...element.childNodes)
+    }
+  }
+  if (disabled('inline-code')) {
+    for (const code of fragment.querySelectorAll('code')) {
+      if (!code.closest('pre')) code.replaceWith(...code.childNodes)
+    }
+  }
+  if (disabled('table')) {
+    for (const element of [...fragment.querySelectorAll('table,thead,tbody,tr,th,td')].reverse()) {
+      if (element.matches('tr')) {
+        const row = document.createElement('div')
+        row.append(...element.childNodes)
+        element.replaceWith(row)
+      } else if (element.matches('th,td')) {
+        element.replaceWith(...element.childNodes, document.createTextNode(' '))
+      } else element.replaceWith(...element.childNodes)
+    }
+  }
+  for (const list of [...fragment.querySelectorAll('ul,ol')].reverse()) {
+    if (!disabled(list.localName === 'ul' ? 'bullet-list' : 'ordered-list')) continue
+    const container = document.createElement('div')
+    for (const child of [...list.childNodes]) {
+      if (child instanceof HTMLElement && child.localName === 'li') {
+        for (const checkbox of child.querySelectorAll<HTMLInputElement>(':scope > input[type="checkbox"]')) {
+          checkbox.replaceWith(document.createTextNode(checkbox.checked ? '[x] ' : '[ ] '))
+        }
+        const item = document.createElement('div')
+        item.append(...child.childNodes)
+        container.append(item)
+      } else container.append(child)
+    }
+    list.replaceWith(container)
+  }
+  const blocks: [string, EditorFeature][] = [
+    ['h1,h2,h3,h4,h5,h6', 'heading'], ['blockquote', 'blockquote'], ['pre', 'code-block'],
+  ]
+  for (const [selector, feature] of blocks) {
+    if (!disabled(feature)) continue
+    for (const element of fragment.querySelectorAll(selector)) {
+      if (element.localName === 'pre') {
+        for (const code of element.querySelectorAll('code')) code.replaceWith(...code.childNodes)
+      }
+      const replacement = document.createElement('div')
+      replacement.append(...element.childNodes)
+      element.replaceWith(replacement)
+    }
+  }
+}
+
 export class EditorEngine {
   private history: Snapshot[] = []
   private historyIndex = 0
@@ -63,6 +120,7 @@ export class EditorEngine {
     readonly root: HTMLElement,
     private readonly changed: () => void,
     private readonly selectionChanged: () => void,
+    private readonly disabled: (feature: EditorFeature) => boolean,
   ) {
     const signal = this.listeners.signal
     root.addEventListener('beforeinput', (event) => this.beforeInput(event as InputEvent), { signal })
@@ -206,6 +264,21 @@ export class EditorEngine {
       else this.redo()
       return
     }
+    const formatActions: Record<string, EditorAction> = {
+      formatBold: 'bold', formatItalic: 'italic', formatStrikeThrough: 'strike',
+      insertUnorderedList: 'bullet-list', insertOrderedList: 'ordered-list',
+    }
+    const formatAction = formatActions[event.inputType]
+    if (formatAction && this.disabled(actionFeature(formatAction))) {
+      event.preventDefault()
+      if (this.canPerform(formatAction)) this.action(formatAction)
+      return
+    }
+    if ((event.inputType === 'insertLink' && this.disabled('link')) ||
+        (event.inputType === 'insertImage' && this.disabled('image'))) {
+      event.preventDefault()
+      return
+    }
     if (!this.composing && event.inputType !== 'insertCompositionText') this.compositionStartIndex = null
     this.beforeSelection = JSON.stringify(this.bookmark())
     if (this.history[this.historyIndex]) this.history[this.historyIndex] = this.snapshot()
@@ -329,6 +402,9 @@ export class EditorEngine {
     const heading = /^(#{1,6})$/.exec(prefix)
     const list = /^([-+*]|\d+\.)$/.test(prefix)
     if (!heading && !list && prefix !== '>' && prefix !== '```' && prefix !== '~~~') return false
+    const feature: EditorFeature = heading ? 'heading' : list ? (/^\d/.test(prefix) ? 'ordered-list' : 'bullet-list')
+      : prefix === '>' ? 'blockquote' : 'code-block'
+    if (this.disabled(feature)) return false
     this.transact(() => {
       prefixRange.deleteContents()
       if (heading) this.replaceBlock(block, `h${heading[1].length}`)
@@ -348,16 +424,16 @@ export class EditorEngine {
         closest(range.startContainer, 'code,pre', this.root)) return false
     const node = range.startContainer
     const prefix = (node.textContent ?? '').slice(0, range.startOffset) + character
-    const rules: { pattern: RegExp; tag: string; delimiter: string }[] = [
-      { pattern: /\*\*([^*\n]+)\*\*$/, tag: 'strong', delimiter: '*' },
-      { pattern: /\*([^*\n]+)\*$/, tag: 'em', delimiter: '*' },
-      { pattern: /~~([^~\n]+)~~$/, tag: 'del', delimiter: '~' },
-      { pattern: /`([^`\n]+)`$/, tag: 'code', delimiter: '`' },
+    const rules: { pattern: RegExp; tag: string; delimiter: string; feature: EditorFeature }[] = [
+      { pattern: /\*\*([^*\n]+)\*\*$/, tag: 'strong', delimiter: '*', feature: 'bold' },
+      { pattern: /\*([^*\n]+)\*$/, tag: 'em', delimiter: '*', feature: 'italic' },
+      { pattern: /~~([^~\n]+)~~$/, tag: 'del', delimiter: '~', feature: 'strike' },
+      { pattern: /`([^`\n]+)`$/, tag: 'code', delimiter: '`', feature: 'inline-code' },
     ]
-    for (const { pattern, tag, delimiter } of rules) {
+    for (const { pattern, tag, delimiter, feature } of rules) {
       const match = pattern.exec(prefix)
       if (!match || match[1] !== match[1].trim() ||
-          prefix[match.index - 1] === delimiter || prefix[match.index - 1] === '\\') continue
+          prefix[match.index - 1] === delimiter || prefix[match.index - 1] === '\\' || this.disabled(feature)) continue
       this.transact((selection) => {
         selection.setStart(node, range.startOffset - (match[0].length - 1))
         selection.setEnd(node, range.startOffset)
@@ -490,9 +566,15 @@ export class EditorEngine {
     return part
   }
 
-  private formatInline(range: Range, tag: string): void {
+  private formatInline(range: Range, tag: string, removingOnly: boolean): void {
     if (range.collapsed) {
       this.toggleInline(range, tag)
+      return
+    }
+    if (removingOnly) {
+      const marks = [...this.root.querySelectorAll<HTMLElement>(tag)]
+        .filter((mark) => range.intersectsNode(mark))
+      for (const mark of marks.reverse()) this.toggleInline(this.rangeInBlock(range, mark), tag)
       return
     }
     const blocks = this.textBlocks(range)
@@ -507,9 +589,19 @@ export class EditorEngine {
   }
 
   action(action: EditorAction): void {
+    if (!this.canPerform(action)) return
     this.transact((range) => {
       const inline = inlineTags[action]
-      if (inline) return this.formatInline(range, inline)
+      if (inline) return this.formatInline(range, inline, this.disabled(actionFeature(action)))
+      if (action === 'quote' && this.disabled('blockquote')) {
+        const quote = closest(range.startContainer, 'blockquote', this.root)
+        if (quote) {
+          const children = [...quote.childNodes]
+          quote.replaceWith(...children)
+          if (children.length) this.caret(children[children.length - 1], true)
+        }
+        return
+      }
       let block = closest(range.startContainer, blockSelector, this.root)
       if (!block && /^h[1-4]$/.test(action) && !range.collapsed) block = this.textBlocks(range)[0] ?? null
       if (action === 'table') return this.insertTable(range)
@@ -530,9 +622,33 @@ export class EditorEngine {
           block = this.liftListItem(block, block.parentElement)
         }
         const tag = action === 'quote' ? 'blockquote' : 'pre'
+        if (tag === 'pre' && block.localName === 'pre' && this.disabled('inline-code')) {
+          for (const code of block.querySelectorAll('code')) code.replaceWith(...code.childNodes)
+        }
         this.replaceBlock(block, block.localName === tag ? 'p' : tag)
       }
     })
+  }
+
+  canPerform(action: EditorAction | 'link' | 'image'): boolean {
+    if (!this.disabled(actionFeature(action))) return true
+    if (action === 'link') return !!this.linkUrl()
+    if (action === 'image') return !!this.selectedImage()
+    if (action === 'delete-row' || action === 'delete-column' || action === 'delete-table') return true
+    const tag = inlineTags[action]
+    const range = this.savedRange
+    if (tag && range && !range.collapsed) {
+      const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT)
+      let found = false
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        if (!node.textContent || !range.intersectsNode(node)) continue
+        found = true
+        if (!closest(node, tag, this.root)) return false
+      }
+      return found
+    }
+    return this.isActive(action)
   }
 
   isActive(action: EditorAction): boolean {
@@ -569,6 +685,7 @@ export class EditorEngine {
       if (blocks.length > 1) throw new Error('Select text within a single block to create a link.')
       const range = blocks.length === 1 ? this.rangeInBlock(selected, blocks[0]) : selected
       const existing = closest(range.commonAncestorContainer, 'a', this.root)
+      if (this.disabled('link') && !existing) throw new Error('Link insertion is disabled.')
       if (existing) {
         existing.setAttribute('href', url.trim())
         if (text !== undefined && text !== existing.textContent) existing.textContent = text
@@ -626,6 +743,13 @@ export class EditorEngine {
   insertImage(url: string, alt: string, range: Range): void {
     if (!safeUrl(url, true)) throw new Error('The image callback returned an invalid URL.')
     if (!this.root.contains(range.commonAncestorContainer)) throw new Error('The image insertion position is no longer available.')
+    if (this.disabled('image')) {
+      const selected = range.startContainer === range.endContainer && range.endOffset === range.startOffset + 1
+        ? range.startContainer.childNodes[range.startOffset] : null
+      if (!(selected instanceof HTMLImageElement) || selected.getAttribute('src') !== url.trim()) {
+        throw new Error('Image insertion is disabled.')
+      }
+    }
     this.savedRange = range
     this.transact((selection) => {
       const image = document.createElement('img')
@@ -655,7 +779,7 @@ export class EditorEngine {
     const text = event.clipboardData.getData('text/plain')
     if (!html && !text) return
     this.transact((range) => {
-      const fragment = html ? cleanHtml(html) : document.createDocumentFragment()
+      const fragment = html ? cleanHtml(html, this.disabled('image')) : document.createDocumentFragment()
       if (!html) {
         const lines = text.split(/\r?\n/)
         lines.forEach((line, index) => {
@@ -663,6 +787,7 @@ export class EditorEngine {
           fragment.append(document.createTextNode(line))
         })
       }
+      restrictPaste(fragment, this.disabled)
       const only = fragment.childNodes.length === 1 ? fragment.firstChild : null
       if (only instanceof HTMLElement && only.matches('p,div')) {
         fragment.replaceChildren(...only.childNodes)

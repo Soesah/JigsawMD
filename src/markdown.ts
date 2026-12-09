@@ -40,7 +40,7 @@ export function safeUrl(value: string, image = false): boolean {
   }
 }
 
-function cleanNode(node: Node): Node | null {
+function cleanNode(node: Node, imageAsText: boolean): Node | null {
   if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent ?? '')
   if (!(node instanceof Element)) return null
   const name = node.localName.toLowerCase()
@@ -48,7 +48,7 @@ function cleanNode(node: Node): Node | null {
   const tag = aliases[name] ?? name
   const children = document.createDocumentFragment()
   for (const child of node.childNodes) {
-    const clean = cleanNode(child)
+    const clean = cleanNode(child, imageAsText)
     if (clean) children.append(clean)
   }
   if (name === 'span' && node instanceof HTMLElement) {
@@ -69,6 +69,7 @@ function cleanNode(node: Node): Node | null {
   }
   if (!allowed.has(tag)) return children
   if (tag === 'a' && !safeUrl(node.getAttribute('href') ?? '')) return children
+  if (tag === 'img' && imageAsText) return document.createTextNode(node.getAttribute('alt') ?? '')
   if (tag === 'img' && !safeUrl(node.getAttribute('src') ?? '', true)) return null
   if (tag === 'input' && node.getAttribute('type')?.toLowerCase() !== 'checkbox') return null
 
@@ -104,12 +105,12 @@ function cleanNode(node: Node): Node | null {
   return result
 }
 
-export function cleanHtml(html: string): DocumentFragment {
+export function cleanHtml(html: string, imageAsText = false): DocumentFragment {
   const template = document.createElement('template')
   template.innerHTML = html
   const result = document.createDocumentFragment()
   for (const node of template.content.childNodes) {
-    const clean = cleanNode(node)
+    const clean = cleanNode(node, imageAsText)
     if (clean) result.append(clean)
   }
   return result

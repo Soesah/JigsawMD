@@ -17,6 +17,7 @@ type ImageDialogOptions = {
   getEngine: () => EditorEngine | null
   getSelector: () => ImageSelector | null
   getGeneration: () => number
+  isDisabled: () => boolean
   onError: (error: Error) => void
   clearError: () => void
   onStateChange: () => void
@@ -39,6 +40,7 @@ export class ImageDialog {
   private readonly uploadHint: HTMLElement
   private range: Range | null = null
   private generation = 0
+  private originalUrl = ''
   private request: object | null = null
   private session: object | null = null
   private searchRequest: object | null = null
@@ -150,6 +152,7 @@ export class ImageDialog {
     this.generation = this.options.getGeneration()
     const image = engine.selectedImage()
     this.url.value = image?.getAttribute('src') ?? ''
+    this.originalUrl = this.url.value
     this.alt.value = image?.getAttribute('alt') ?? ''
     this.error.textContent = ''
     this.options.clearError()
@@ -175,11 +178,12 @@ export class ImageDialog {
 
   updateControls(): void {
     const stale = this.generation !== this.options.getGeneration()
-    this.choose.disabled = !this.options.getSelector() || this.pending || stale
-    this.apply.disabled = !this.url.value || this.pending || stale
-    this.search.disabled = this.pending || stale
+    const disabled = this.options.isDisabled()
+    this.choose.disabled = !this.options.getSelector() || this.pending || stale || disabled
+    this.apply.disabled = !this.url.value || this.pending || stale || (disabled && this.url.value !== this.originalUrl)
+    this.search.disabled = this.pending || stale || disabled
     this.uploadHint.hidden = !!this.options.getSelector()
-    this.tabButtons.forEach((button) => { button.disabled = this.pending || stale })
+    this.tabButtons.forEach((button) => { button.disabled = this.pending || stale || disabled })
   }
 
   private invalidate(): void {

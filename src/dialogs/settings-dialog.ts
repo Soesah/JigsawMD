@@ -1,14 +1,14 @@
 import { closeButton } from './close-button'
+import type { EditorSettings } from '../settings'
 
-export type Theme = 'system' | 'light' | 'dark'
-export type SettingsChangeDetail = { theme: Theme; spellcheck: boolean }
+type SettingsPreferences = Pick<EditorSettings, 'theme' | 'spellcheck'>
 
 export class SettingsDialog {
   readonly element = document.createElement('dialog')
   private readonly theme: HTMLSelectElement
   private readonly spellcheck: HTMLInputElement
 
-  constructor(private readonly onChange: (settings: SettingsChangeDetail) => void) {
+  constructor(private readonly onChange: (settings: SettingsPreferences) => void) {
     this.element.id = 'settings-dialog'
     this.element.setAttribute('aria-labelledby', 'settings-title')
     this.element.innerHTML = `
@@ -37,12 +37,12 @@ export class SettingsDialog {
     this.element.querySelector('form')!.addEventListener('submit', (event) => event.preventDefault(), { signal })
   }
 
-  update(settings: SettingsChangeDetail): void {
+  update(settings: SettingsPreferences): void {
     this.theme.value = settings.theme
     this.spellcheck.checked = settings.spellcheck
   }
 
-  open(settings: SettingsChangeDetail): void {
+  open(settings: SettingsPreferences): void {
     this.update(settings)
     this.element.showModal()
     this.theme.focus()

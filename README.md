@@ -49,7 +49,8 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `getMarkdown(): string` | Return the current Markdown. |
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
-| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck }`, emitted when a user changes a preference in Settings. |
+| `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -69,12 +70,19 @@ The logo menu provides Settings (appearance and spellcheck) and About (credits, 
 const editor = document.querySelector('jigsaw-md')!
 editor.theme = 'dark'
 editor.editorSpellcheck = false
+editor.settings = { disabledFeatures: ['image', 'table'] }
 editor.addEventListener('settings-change', (event) => {
-  console.log(event.detail.theme, event.detail.spellcheck)
+  console.log(event.detail.theme, event.detail.spellcheck, event.detail.disabledFeatures)
 })
 ```
 
-The package exports `Theme` and `SettingsChangeDetail`. Programmatic property assignments, including restoring settings, do not emit `settings-change`; only changes made in the Settings dialog do. System color-scheme changes update the appearance without changing the `theme` preference or emitting the event. Invalid property values throw `TypeError`.
+The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [] }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list, removes duplicates, and `[]` re-enables all features. The getter and event detail contain independent arrays. `theme` and `editorSpellcheck` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+
+Supported `disabledFeatures` identifiers are `bold`, `italic`, `strike`, `inline-code`, `heading`, `bullet-list`, `ordered-list`, `blockquote`, `code-block`, `link`, `image`, and `table`. Disabled features cannot be newly inserted using toolbar controls, supported keyboard or Markdown typing shortcuts, or rich-text paste. Paste retains usable text, including image alt text, rather than inserting disabled structures. Existing formatting can be removed; existing links can be edited or removed, and an existing image's alt text can be edited without replacing its URL. Disabling links or images closes an open picker and invalidates pending requests. Disabled controls remain visible but unavailable except for these existing-content operations.
+
+These settings do not sanitize host-provided `value` or remove existing content. Editing within an existing formatted element retains its formatting, and undo/redo may restore earlier content containing disabled features. This is an editing preference, not a security boundary. Configuration changes do not reset history, alter the document, or emit `input`.
+
+Programmatic property assignments, including restoring settings, do not emit `settings-change`; only changes made in the Settings dialog do. System color-scheme changes update the appearance without changing the `theme` preference or emitting the event. Invalid settings or unknown identifiers throw `TypeError` without applying any part of the assignment.
 
 ### Specific/custom links
 

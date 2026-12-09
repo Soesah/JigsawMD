@@ -102,6 +102,13 @@ async function markdown(page: Page): Promise<string> {
   return page.locator('jigsaw-md').first().evaluate((element) => (element as JigsawMdElement).getMarkdown())
 }
 
+async function mockImages(page: Page, pattern: RegExp): Promise<void> {
+  await page.route(pattern, (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=', 'base64'),
+  }))
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
@@ -585,6 +592,7 @@ test('searches and inserts specific images at the saved selection with editable 
 })
 
 test('replaces an existing image with a specific result without inserting a second image', async ({ page }) => {
+  await mockImages(page, /\/(?:old|new)\.png$/)
   await setValue(page, '![Old description](/old.png)')
   await installImageProvider(page)
   const image = page.getByRole('textbox', { name: 'Markdown editor' }).locator('img')
@@ -1176,6 +1184,7 @@ test('emits typed user settings changes, preserves host semantics, and isolates 
     Object.assign(window, { settingsEvents: events })
     first.theme = 'dark'
     first.editorSpellcheck = false
+    first.settings = { disabledFeatures: ['image'] }
   })
   const first = page.locator('jigsaw-md').first()
   const second = page.locator('jigsaw-md').nth(1)
@@ -1190,8 +1199,8 @@ test('emits typed user settings changes, preserves host semantics, and isolates 
   await first.getByLabel('Appearance').selectOption('light')
   await first.getByLabel('Enable spellcheck').check()
   expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([
-    { theme: 'light', spellcheck: false, bubbles: true, composed: true },
-    { theme: 'light', spellcheck: true, bubbles: true, composed: true },
+    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], bubbles: true, composed: true },
+    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], bubbles: true, composed: true },
   ])
   expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'light', spellcheck: true })
   await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'true')
@@ -1209,12 +1218,13 @@ test('supports settings assigned before registration and rejects invalid prefere
   await page.route('**/settings-pre-upgrade', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<jigsaw-md></jigsaw-md>
-      <script>const e = document.querySelector('jigsaw-md'); e.theme = 'dark'; e.editorSpellcheck = false</script>
+      <script>const e = document.querySelector('jigsaw-md'); e.settings = {theme: 'light', disabledFeatures: ['image']}; e.theme = 'dark'; e.editorSpellcheck = false</script>
       <script type="module" src="/src/index.ts"></script>`,
   }))
   await page.goto('/settings-pre-upgrade')
   const editor = page.locator('jigsaw-md')
   await expect(editor).toHaveAttribute('data-color-scheme', 'dark')
+  await expect(page.getByRole('button', { name: 'Insert image' })).toBeDisabled()
   await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
   const errors = await editor.evaluate((element) => {
     const results: boolean[] = []
@@ -1223,6 +1233,192 @@ test('supports settings assigned before registration and rejects invalid prefere
     return results
   })
   expect(errors).toEqual([true, true])
+})
+
+test('merges and validates settings atomically without exposing mutable state', async ({ page }) => {
+  const result = await page.locator('jigsaw-md').evaluate((element) => {
+    const editor = element as JigsawMdElement
+    let inputs = 0
+    let events = 0
+    editor.addEventListener('input', () => inputs++)
+    editor.addEventListener('settings-change', () => events++)
+    editor.settings = { theme: 'dark', disabledFeatures: ['image', 'table', 'image'] }
+    editor.settings = { spellcheck: false }
+    const copy = editor.settings
+    copy.disabledFeatures.push('bold')
+    const errors: boolean[] = []
+    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }]) {
+      try { Reflect.set(editor, 'settings', invalid) } catch (error) { errors.push(error instanceof TypeError) }
+    }
+    const saved = editor.settings
+    editor.theme = 'light'
+    editor.editorSpellcheck = true
+    return { saved, current: editor.settings, errors, inputs, events }
+  })
+  expect(result).toEqual({
+    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'] },
+    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'] },
+    errors: [true, true, true, true, true, true], inputs: 0, events: 0,
+  })
+  const second = await page.evaluate(() => {
+    const editor = document.createElement('jigsaw-md')
+    editor.settings = { disabledFeatures: ['bold'] }
+    document.body.append(editor)
+    const settings = editor.settings
+    editor.remove()
+    document.body.append(editor)
+    return { settings, reconnected: editor.settings }
+  })
+  expect(second).toEqual({
+    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'] },
+    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'] },
+  })
+  await expect(page.locator('jigsaw-md').nth(1).getByRole('button', { name: 'Bold', exact: true })).toBeDisabled()
+  await expect(page.locator('jigsaw-md').first().getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()
+})
+
+test('blocks disabled controls and typing shortcuts while allowing removal and undo', async ({ page }) => {
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, 'keep')
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await host.evaluate((element) => {
+    ;(element as JigsawMdElement).settings = { disabledFeatures: [
+      'bold', 'italic', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
+      'blockquote', 'code-block', 'link', 'image', 'table',
+    ] }
+  })
+  for (const name of ['Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading', 'Bulleted list', 'Numbered list', 'Blockquote', 'Code block', 'Edit link', 'Insert image', 'Table']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled()
+  }
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect(await markdown(page)).toBe('keep')
+  for (const text of ['# heading', '- list', '1. list', '> quote', '``` code', '**bold**', '*italic*', '~~strike~~', '`code`']) {
+    await setValue(page, '')
+    await editor.click()
+    await page.keyboard.type(text)
+    await expect(editor.locator('h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,strong,em,del,code')).toHaveCount(0)
+    await expect(editor).toHaveText(text)
+  }
+  await setValue(page, 'plain')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('ControlOrMeta+B')
+  await page.keyboard.press('ControlOrMeta+I')
+  await expect(editor.locator('strong,em')).toHaveCount(0)
+  await setValue(page, '**existing**')
+  await editor.locator('strong').click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await expect(page.getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()
+  await page.keyboard.press('ControlOrMeta+B')
+  expect(await markdown(page)).toBe('existing')
+  await setValue(page, '> existing quote')
+  await editor.locator('blockquote').click()
+  await expect(page.getByRole('button', { name: 'Blockquote' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Blockquote' }).click()
+  expect(await markdown(page)).toBe('existing quote')
+})
+
+test('degrades disabled pasted features to text without altering loaded content', async ({ page }) => {
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  const loaded = '# Loaded\n\n**Existing** [link](/old)\n\n![Old](/old.png)'
+  await setValue(page, loaded)
+  const before = await markdown(page)
+  await host.evaluate((element) => {
+    ;(element as JigsawMdElement).settings = { disabledFeatures: [
+      'bold', 'italic', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
+      'blockquote', 'code-block', 'link', 'image', 'table',
+    ] }
+  })
+  expect(await markdown(page)).toBe(before)
+  await setValue(page, '')
+  await editor.evaluate((element) => {
+    element.focus()
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/html', '<h1>Heading</h1><p><strong>Bold</strong> <em>Italic</em> <del>Strike</del> <code>Code</code> <a href="/x">Link</a> <img src="/x.png" alt="Image"> <img src="javascript:bad" alt="Unsafe image"></p><ul><li>Bullet</li></ul><ol><li>Number</li></ol><blockquote>Quote</blockquote><pre><code>Block</code></pre><table><tr><td>Cell A</td><td>Cell B</td></tr></table>')
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: clipboard })
+    element.dispatchEvent(event)
+  })
+  await expect(editor.locator('h1,strong,em,del,code,a,img,ul,ol,blockquote,pre,table')).toHaveCount(0)
+  for (const text of ['Heading', 'Bold', 'Italic', 'Strike', 'Code', 'Link', 'Image', 'Unsafe image', 'Bullet', 'Number', 'Quote', 'Block', 'Cell A', 'Cell B']) {
+    await expect(editor).toContainText(text)
+  }
+})
+
+test('preserves allowed pasted formatting and the caret across settings changes', async ({ page }) => {
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, 'hello')
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['bold', 'image'] } })
+  await page.keyboard.type('?')
+  expect(await markdown(page)).toBe('hello!?')
+  await editor.evaluate((element) => {
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/html', '<strong>plain</strong> <em>kept</em> <a href="/target">link</a>')
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: clipboard })
+    element.dispatchEvent(event)
+  })
+  await expect(editor.locator('strong')).toHaveCount(0)
+  await expect(editor.locator('em')).toHaveText('kept')
+  await expect(editor.locator('a')).toHaveAttribute('href', '/target')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect(await markdown(page)).toBe('hello!?')
+})
+
+test('invalidates pending link and image lookups when their feature is disabled', async ({ page }) => {
+  await installLinkProvider(page)
+  await installImageProvider(page)
+  await setValue(page, 'original')
+  await openSpecificLinks(page)
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['link'] } })
+  await page.evaluate(() => window.linkRequests[0].resolve([{ text: 'Late', url: '/late' }]))
+  await expect(page.locator('#link-dialog')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Edit link' })).toBeDisabled()
+  await openSpecificImages(page)
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['link', 'image'] } })
+  await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'Late', url: '/late.png' }]))
+  await expect(page.locator('#image-dialog')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Insert image' })).toBeDisabled()
+  expect(await markdown(page)).toBe('original')
+})
+
+test('cancels pending uploads on restriction and permits editing or removing existing content', async ({ page }) => {
+  await mockImages(page, /\/image\.png$/)
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, 'original')
+  await host.evaluate((element) => {
+    ;(element as JigsawMdElement).selectImage = () => new Promise((resolve) => Object.assign(window, { pendingUpload: resolve }))
+  })
+  await editor.click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.getByRole('button', { name: 'Choose or upload image' }).click()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['image', 'link'] } })
+  await page.evaluate(() => (window as unknown as { pendingUpload(url: string): void }).pendingUpload('/late.png'))
+  await expect(page.locator('#image-dialog')).toBeHidden()
+  expect(await markdown(page)).toBe('original')
+  await setValue(page, '[Existing](/link)\n\n![Old](/image.png)')
+  await editor.locator('a').click()
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.getByRole('button', { name: 'Remove link' }).click()
+  expect(await markdown(page)).not.toContain('](/link)')
+  await editor.locator('img').click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await expect(page.getByRole('button', { name: 'Choose or upload image' })).toBeDisabled()
+  await page.getByLabel('Alt text').fill('Updated')
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toContain('![Updated](/image.png)')
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: [] } })
+  await editor.click()
+  await expect(page.getByRole('button', { name: 'Insert image' })).toBeEnabled()
 })
 
 test('edits existing link text and URL without losing unchanged formatting', async ({ page }) => {

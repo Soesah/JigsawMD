@@ -1,14 +1,15 @@
 import { EditorEngine, type EditorAction } from './editor'
 import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
 import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
-import { SettingsDialog, type Theme, type SettingsChangeDetail } from './dialogs/settings-dialog'
+import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
+import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
 
 export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
-export type { Theme, SettingsChangeDetail } from './dialogs/settings-dialog'
+export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 
@@ -83,6 +84,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly aboutDialog: AboutDialog
   private themeValue: Theme = 'system'
   private spellcheckValue = true
+  private disabledFeatures = new Set<EditorFeature>()
   private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
@@ -164,6 +166,7 @@ export class JigsawMdElement extends HTMLElement {
       getEngine: () => this.engine,
       getSelector: () => this.imageSelector,
       getGeneration: () => this.generation,
+      isDisabled: () => this.disabledFeatures.has('image'),
       clearError: () => { this.status.textContent = '' },
       onStateChange: () => this.updateControls(),
       onError: (error) => {
@@ -180,6 +183,7 @@ export class JigsawMdElement extends HTMLElement {
     if (this.engine) return
     this.upgradeProperty('value')
     this.upgradeProperty('selectImage')
+    this.upgradeProperty('settings')
     this.upgradeProperty('theme')
     this.upgradeProperty('editorSpellcheck')
     this.listeners = new AbortController()
@@ -191,7 +195,7 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = new EditorEngine(this.editorNode, () => {
       this.pendingValue = this.getMarkdown()
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-    }, () => this.updateControls())
+    }, () => this.updateControls(), (feature) => this.disabledFeatures.has(feature))
     this.engine.setMarkdown(this.pendingValue)
     this.linkDialog.connect(signal)
     this.imageDialog.connect(signal)
@@ -300,7 +304,7 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage' | 'theme' | 'editorSpellcheck'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
     if (name === 'value') {
       const value = this.value
@@ -310,6 +314,10 @@ export class JigsawMdElement extends HTMLElement {
       const callback = this.selectImage
       Reflect.deleteProperty(this, name)
       this.selectImage = callback
+    } else if (name === 'settings') {
+      const value = this.settings
+      Reflect.deleteProperty(this, name)
+      this.settings = value
     } else if (name === 'theme') {
       const value = this.theme
       Reflect.deleteProperty(this, name)
@@ -343,22 +351,41 @@ export class JigsawMdElement extends HTMLElement {
 
   get theme(): Theme { return this.themeValue }
   set theme(value: Theme) {
-    if (value !== 'system' && value !== 'light' && value !== 'dark') throw new TypeError('theme must be system, light, or dark.')
-    this.themeValue = value
-    if (this.isConnected) this.updateTheme()
-    this.settingsDialog.update(this.settings)
+    this.settings = { theme: value }
   }
 
   get editorSpellcheck(): boolean { return this.spellcheckValue }
   set editorSpellcheck(value: boolean) {
-    if (typeof value !== 'boolean') throw new TypeError('editorSpellcheck must be a boolean.')
-    this.spellcheckValue = value
-    this.editorNode.spellcheck = value
-    this.settingsDialog.update(this.settings)
+    this.settings = { spellcheck: value }
   }
 
-  private get settings(): SettingsChangeDetail {
-    return { theme: this.themeValue, spellcheck: this.spellcheckValue }
+  get settings(): EditorSettings {
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures] }
+  }
+
+  set settings(value: Partial<EditorSettings>) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
+    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures'].includes(key))) {
+      throw new TypeError('settings contains an unknown property.')
+    }
+    if ('theme' in value && value.theme !== 'system' && value.theme !== 'light' && value.theme !== 'dark') {
+      throw new TypeError('theme must be system, light, or dark.')
+    }
+    if ('spellcheck' in value && typeof value.spellcheck !== 'boolean') throw new TypeError('spellcheck must be a boolean.')
+    if ('disabledFeatures' in value && (!Array.isArray(value.disabledFeatures) ||
+        Array.from(value.disabledFeatures).some((feature) => !features.includes(feature)))) {
+      throw new TypeError('disabledFeatures must be an array of supported feature identifiers.')
+    }
+    const disabled = 'disabledFeatures' in value ? new Set(value.disabledFeatures) : this.disabledFeatures
+    if (disabled.has('link') && !this.disabledFeatures.has('link')) this.linkDialog.close()
+    if (disabled.has('image') && !this.disabledFeatures.has('image')) this.imageDialog.close()
+    this.themeValue = value.theme ?? this.themeValue
+    this.spellcheckValue = value.spellcheck ?? this.spellcheckValue
+    this.disabledFeatures = disabled
+    this.editorNode.spellcheck = this.spellcheckValue
+    if (this.isConnected) this.updateTheme()
+    this.settingsDialog.update(this.settings)
+    this.updateControls()
   }
 
   private readonly onColorPreferenceChange = (): void => {
@@ -391,10 +418,21 @@ export class JigsawMdElement extends HTMLElement {
         button.disabled = !this.engine.inTable()
       } else if (['h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
         button.disabled = this.engine.inTable()
+      } else button.disabled = false
+      if (!['undo', 'redo', 'submit'].includes(action)) {
+        button.disabled ||= !this.engine.canPerform(action as EditorAction | 'link' | 'image')
       }
-      const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
-      heading.disabled = this.engine.inTable()
-      heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
+    }
+    const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
+    heading.disabled = this.engine.inTable() || !headingControls.some(({ action }) => this.engine!.canPerform(action))
+    heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
+    const table = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="table"]')!
+    table.disabled = this.disabledFeatures.has('table') && !this.engine.inTable()
+    for (const trigger of [heading, table]) {
+      if (trigger.disabled) {
+        trigger.setAttribute('aria-expanded', 'false')
+        trigger.nextElementSibling?.setAttribute('hidden', '')
+      }
     }
     this.imageDialog.updateControls()
   }
