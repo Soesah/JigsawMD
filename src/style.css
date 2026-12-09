@@ -76,9 +76,9 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar .brand { display: block; width: 28px; height: 28px; flex: none; }
 .toolbar .brand-trigger { padding: 2px; }
 .toolbar .brand-wrap { display: flex; margin-left: 0; margin-right: 6px; }
-.toolbar [data-action="bullet-list"], .toolbar .menu-wrap,
-.toolbar [data-action="link"], .toolbar [data-action="undo"] { margin-left: 5px; }
-.menu-wrap { position: relative; margin-left: 5px; }
+.toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; }
+.toolbar-group + .toolbar-group { border-left: 1px solid var(--border-subtle); margin-left: 4px; padding-left: 6px; }
+.menu-wrap { position: relative; }
 .toolbar .menu-trigger { gap: 2px; }
 .toolbar .menu-trigger svg + svg { width: 12px; height: 12px; }
 .menu {

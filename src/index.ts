@@ -107,30 +107,40 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
             </div>
           </div>
-          ${controls.slice(0, 4).map(({ action, label, toggle }) =>
-            `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
-          <div class="menu-wrap">
-            <button type="button" class="menu-trigger" data-menu="heading" aria-label="Heading" title="Heading"
-              aria-haspopup="menu" aria-expanded="false">${icon('heading')}${icon('chevron')}</button>
-            <div class="menu" role="menu" aria-label="Heading" hidden>
-              ${headingControls.map(({ action, label }) =>
-                `<button type="button" role="menuitemcheckbox" tabindex="-1" data-action="${action}" aria-label="${label}" aria-checked="false">${icon(action)}<span>${label}</span></button>`).join('')}
+          <div class="toolbar-group" role="group" aria-label="Inline formatting and headings">
+            ${controls.slice(0, 4).map(({ action, label, toggle }) =>
+              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+            <div class="menu-wrap">
+              <button type="button" class="menu-trigger" data-menu="heading" aria-label="Heading" title="Heading"
+                aria-haspopup="menu" aria-expanded="false">${icon('heading')}${icon('chevron')}</button>
+              <div class="menu" role="menu" aria-label="Heading" hidden>
+                ${headingControls.map(({ action, label }) =>
+                  `<button type="button" role="menuitemcheckbox" tabindex="-1" data-action="${action}" aria-label="${label}" aria-checked="false">${icon(action)}<span>${label}</span></button>`).join('')}
+              </div>
             </div>
           </div>
-          ${controls.slice(4).map(({ action, label, toggle }) =>
-            `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
-          <div class="menu-wrap">
-            <button type="button" class="menu-trigger" data-menu="table" aria-label="Table" title="Table"
-              aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
-            <div class="menu" role="menu" aria-label="Table" hidden>
-              ${tableControls.map(({ action, label }) =>
-                `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" aria-label="${label}">${icon(action)}<span>${label}</span></button>`).join('')}
+          <div class="toolbar-group" role="group" aria-label="Lists, tables, and images">
+            ${controls.slice(4, 6).map(({ action, label, toggle }) =>
+              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+            <div class="menu-wrap">
+              <button type="button" class="menu-trigger" data-menu="table" aria-label="Table" title="Table"
+                aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
+              <div class="menu" role="menu" aria-label="Table" hidden>
+                ${tableControls.map(({ action, label }) =>
+                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" aria-label="${label}">${icon(action)}<span>${label}</span></button>`).join('')}
+              </div>
             </div>
+            <button type="button" data-action="image" aria-label="Insert image" title="Insert image">${icon('image')}</button>
           </div>
-          <button type="button" data-action="link" aria-label="Edit link" title="Edit link">${icon('link')}</button>
-          <button type="button" data-action="image" aria-label="Insert image" title="Insert image">${icon('image')}</button>
-          <button type="button" data-action="undo" aria-label="Undo" title="Undo">${icon('undo')}</button>
-          <button type="button" data-action="redo" aria-label="Redo" title="Redo">${icon('redo')}</button>
+          <div class="toolbar-group" role="group" aria-label="Blockquotes, code blocks, and links">
+            ${controls.slice(6).map(({ action, label, toggle }) =>
+              `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+            <button type="button" data-action="link" aria-label="Edit link" title="Edit link">${icon('link')}</button>
+          </div>
+          <div class="toolbar-group" role="group" aria-label="History">
+            <button type="button" data-action="undo" aria-label="Undo" title="Undo">${icon('undo')}</button>
+            <button type="button" data-action="redo" aria-label="Redo" title="Redo">${icon('redo')}</button>
+          </div>
           <button type="button" class="submit" data-action="submit" title="Save">Save</button>
         </div>
         <div class="editor" part="editor" contenteditable="true" role="textbox"
