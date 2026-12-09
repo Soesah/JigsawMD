@@ -20,7 +20,6 @@
   --danger-hover: #ffebe9;
   color-scheme: light;
   color: var(--foreground);
-  font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif;
 }
 
 :host([data-color-scheme="dark"]) {
@@ -42,6 +41,8 @@
 }
 
 * { box-sizing: border-box; }
+
+.toolbar, dialog, .status { font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif; }
 
 .shell {
   border: 1px solid var(--border);
@@ -103,7 +104,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   color: var(--confirm-text); background: var(--confirm-disabled); border-color: var(--confirm-disabled); opacity: 1;
 }
 .editor {
-  font: 14px/1.5 system-ui, sans-serif;
   min-height: 220px;
   padding: 16px;
   overflow-wrap: anywhere;

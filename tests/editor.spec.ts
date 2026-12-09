@@ -105,7 +105,7 @@ async function markdown(page: Page): Promise<string> {
 async function mockImages(page: Page, pattern: RegExp): Promise<void> {
   await page.route(pattern, (route) => route.fulfill({
     contentType: 'image/png',
-    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=', 'base64'),
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAADUlEQVR4nGNgGAWkAwABNgABVtF/yAAAAABJRU5ErkJggg==', 'base64'),
   }))
 }
 
@@ -1172,7 +1172,7 @@ test('applies system, dark and light appearance to the editor, menus, and dialog
   await expect(page.getByRole('dialog', { name: 'About JigsawMD' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
 })
 
-test('loads bundled Ubuntu for interface controls without changing document or code fonts', async ({ page }) => {
+test('loads bundled Ubuntu for interface controls while document text inherits its font', async ({ page }) => {
   await setValue(page, 'Document with `code`')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })
   const loaded = await page.evaluate(async () => {
@@ -1181,7 +1181,8 @@ test('loads bundled Ubuntu for interface controls without changing document or c
   })
   expect(loaded).toEqual([{ family: 'JigsawMD Ubuntu', status: 'loaded', weight: '400' }])
   await expect(page.getByRole('button', { name: 'Bold', exact: true })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
-  await expect(editor).toHaveCSS('font-family', 'system-ui, sans-serif')
+  const inheritedFamily = await page.locator('jigsaw-md').evaluate((element) => getComputedStyle(element).fontFamily)
+  await expect(editor).toHaveCSS('font-family', inheritedFamily)
   await expect(editor.locator('code')).toHaveCSS('font-family', /ui-monospace/)
   await page.getByRole('button', { name: 'JigsawMD menu' }).click()
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
@@ -1195,6 +1196,65 @@ test('loads bundled Ubuntu for interface controls without changing document or c
     return [...document.fonts].filter((face) => face.family.replaceAll('"', '') === 'JigsawMD Ubuntu').length
   })
   expect(count).toBe(1)
+})
+
+test('inherits live page typography per editor while keeping interface and code fonts', async ({ page }) => {
+  await page.evaluate(() => {
+    const first = document.querySelector('jigsaw-md')!
+    const parent = first.parentElement!
+    Object.assign(parent.style, {
+      fontFamily: 'Georgia, serif', fontSize: '19px', fontWeight: '600', lineHeight: '1.8',
+      fontStyle: 'italic', fontStretch: 'condensed', letterSpacing: '1.2px', wordSpacing: '2px',
+    })
+    first.value = '# Heading\n\nText with `code`'
+    const wrapper = document.createElement('section')
+    Object.assign(wrapper.style, { fontFamily: 'Verdana, sans-serif', fontSize: '17px', lineHeight: '1.4' })
+    const second = document.createElement('jigsaw-md')
+    second.value = 'Second'
+    wrapper.append(second)
+    document.body.append(wrapper)
+  })
+  const first = page.locator('jigsaw-md').first()
+  const second = page.locator('jigsaw-md').nth(1)
+  const textProperties = ['font-family', 'font-size', 'font-weight', 'line-height', 'font-style', 'font-stretch', 'letter-spacing', 'word-spacing']
+  const styles = async (target: typeof first, selector: string | null) => target.evaluate((element, args) => {
+    const node = args.selector ? element.shadowRoot!.querySelector(args.selector)! : element
+    const computed = getComputedStyle(node)
+    return Object.fromEntries(args.properties.map((property) => [property, computed.getPropertyValue(property)]))
+  }, { selector, properties: textProperties })
+  const firstEditor = first.getByRole('textbox', { name: 'Markdown editor' })
+  const secondEditor = second.getByRole('textbox', { name: 'Markdown editor' })
+  expect(await styles(first, '.editor')).toEqual(await styles(first, null))
+  expect(await styles(second, '.editor')).toEqual(await styles(second, null))
+  await expect(firstEditor).toHaveCSS('font-size', '19px')
+  await expect(secondEditor).toHaveCSS('font-size', '17px')
+  await expect(firstEditor.locator('h1')).toHaveCSS('font-size', '38px')
+  await expect(firstEditor.locator('code')).toHaveCSS('font-family', /ui-monospace/)
+  await expect(first.getByRole('button', { name: 'Bold', exact: true })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
+  await expect(first.getByRole('button', { name: 'Bold', exact: true })).toHaveCSS('font-size', '14px')
+  await expect(first.getByRole('button', { name: 'Bold', exact: true })).toHaveCSS('font-style', 'normal')
+  await first.evaluate((element) => {
+    element.parentElement!.style.fontSize = '23px'
+    element.parentElement!.style.fontFamily = 'Tahoma, sans-serif'
+    ;(element as HTMLElement).style.lineHeight = '2'
+  })
+  expect(await styles(first, '.editor')).toEqual(await styles(first, null))
+  await expect(firstEditor).toHaveCSS('font-size', '23px')
+  await expect(firstEditor).toHaveCSS('line-height', '46px')
+  await expect(secondEditor).toHaveCSS('font-size', '17px')
+  await first.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await first.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(first.getByRole('dialog', { name: 'Settings' })).toHaveCSS('font-family', /JigsawMD Ubuntu/)
+  await expect(first.getByLabel('Language')).toHaveCSS('font-size', '14px')
+  await first.getByRole('button', { name: 'Close dialog' }).click()
+  await first.evaluate((element) => {
+    element.classList.add('typography-override')
+    const style = document.createElement('style')
+    style.textContent = 'jigsaw-md.typography-override::part(editor) { font-size: 25px; }'
+    document.head.append(style)
+  })
+  await expect(firstEditor).toHaveCSS('font-size', '25px')
+  await expect(secondEditor).toHaveCSS('font-size', '17px')
 })
 
 test('emits typed user settings changes, preserves host semantics, and isolates instances', async ({ page }) => {
