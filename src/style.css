@@ -127,6 +127,12 @@ dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; 
 dialog .checkbox-label { display: flex; gap: 8px; align-items: center; }
 dialog .about-content { display: grid; gap: 10px; }
 dialog .about-content p { margin: 0; }
+dialog .help-content { display: grid; gap: 10px; }
+dialog .help-body { max-height: min(65vh, 32rem); overflow: auto; }
+dialog .help-body p { margin: 0 0 10px; }
+dialog .help-body dl { margin: 0 0 10px; }
+dialog .help-body dt { font-weight: bold; }
+dialog .help-body dd { margin: 0 0 10px; }
 a { color: var(--accent); }
 dialog .buttons { display: flex; gap: 8px; }
 dialog .buttons button { border-color: var(--border); }

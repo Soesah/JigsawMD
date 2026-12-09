@@ -3,6 +3,7 @@ import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './
 import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
 import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
+import { HelpDialog } from './dialogs/help-dialog'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
@@ -62,6 +63,7 @@ const icons: Record<string, string> = {
   'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   link: '<path d="M10 14 14 10m-5.5 7H7a4 4 0 0 1 0-8h3m4 6h3a4 4 0 0 0 0-8h-1.5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',
@@ -82,6 +84,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly imageDialog: ImageDialog
   private readonly settingsDialog: SettingsDialog
   private readonly aboutDialog: AboutDialog
+  private readonly helpDialog: HelpDialog
   private themeValue: Theme = 'system'
   private spellcheckValue = true
   private disabledFeatures = new Set<EditorFeature>()
@@ -106,6 +109,7 @@ export class JigsawMdElement extends HTMLElement {
             </button>
             <div class="menu" role="menu" aria-label="JigsawMD" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span>Settings</span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span>Toolbar help</span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
             </div>
           </div>
@@ -161,6 +165,7 @@ export class JigsawMdElement extends HTMLElement {
       }))
     })
     this.aboutDialog = new AboutDialog()
+    this.helpDialog = new HelpDialog()
     this.linkDialog = new LinkDialog(() => this.engine)
     this.imageDialog = new ImageDialog({
       getEngine: () => this.engine,
@@ -176,7 +181,7 @@ export class JigsawMdElement extends HTMLElement {
         }))
       },
     })
-    shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.aboutDialog.element)
+    shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element)
   }
 
   connectedCallback(): void {
@@ -201,6 +206,7 @@ export class JigsawMdElement extends HTMLElement {
     this.imageDialog.connect(signal)
     this.settingsDialog.connect(signal)
     this.aboutDialog.connect(signal)
+    this.helpDialog.connect(signal)
     this.toolbar.addEventListener('pointerdown', (event) => {
       if ((event.target as Element).closest('button')) event.preventDefault()
     }, { signal })
@@ -255,6 +261,7 @@ export class JigsawMdElement extends HTMLElement {
         const entry = menus.find((item) => item.menu.contains(dialogButton))!
         setMenu(entry, false, 'trigger')
         if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings)
+        else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
         else this.aboutDialog.open()
         return
       }
@@ -279,7 +286,7 @@ export class JigsawMdElement extends HTMLElement {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
-          !this.settingsDialog.element.open && !this.aboutDialog.element.open) {
+          !this.settingsDialog.element.open && !this.helpDialog.element.open && !this.aboutDialog.element.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -294,6 +301,7 @@ export class JigsawMdElement extends HTMLElement {
     this.linkDialog.close()
     this.imageDialog.close()
     this.settingsDialog.close()
+    this.helpDialog.close()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')

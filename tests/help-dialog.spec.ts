@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test'
+import type { JigsawMdElement } from '../src/index'
+
+test('opens a complete toolbar guide by keyboard and restores focus', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('jigsaw-md')
+  const trigger = page.getByRole('button', { name: 'JigsawMD menu' })
+  await host.evaluate((element) => { (element as JigsawMdElement).value = 'Selected text' })
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await trigger.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const helpItem = page.getByRole('menuitem', { name: 'Toolbar help' })
+  await expect(helpItem).toBeFocused()
+  await expect(helpItem.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  await page.keyboard.press('Enter')
+  const help = page.getByRole('dialog', { name: 'Toolbar help' })
+  await expect(help).toBeVisible()
+  const close = help.getByRole('button', { name: 'Close dialog' })
+  await expect(close).toBeFocused()
+  await expect(close).toHaveAttribute('type', 'button')
+  await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  for (const label of [
+    'Bold and Italic', 'Strikethrough and Inline code', 'Heading', 'Bulleted list and Numbered list',
+    'Table', 'Insert image', 'Blockquote and Code block', 'Edit link', 'Undo and Redo', 'Save', 'JigsawMD menu',
+  ]) await expect(help.locator('dt', { hasText: label })).toHaveCount(1)
+  await expect(help).toContainText('Ctrl/Cmd+B')
+  await expect(help).toContainText('1–6')
+  await expect(help).toContainText('Ctrl/Cmd+Enter')
+  const region = help.getByRole('region', { name: 'Toolbar guide' })
+  await expect(region).toHaveAttribute('tabindex', '0')
+  await region.focus()
+  await page.keyboard.press('PageDown')
+  await expect.poll(() => region.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await page.getByRole('button', { name: 'Bold', exact: true }).click()
+  expect(await host.evaluate((element) => (element as JigsawMdElement).value)).toBe('**Selected text**')
+})
+
+test('help follows themes, blocks save shortcuts while open, and survives reconnection', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('jigsaw-md')
+  const trigger = page.getByRole('button', { name: 'JigsawMD menu' })
+  await host.evaluate((element) => {
+    const editor = element as JigsawMdElement
+    editor.theme = 'dark'
+    let submits = 0
+    editor.addEventListener('submit', () => { submits++ })
+    Object.assign(window, { helpSubmitCount: () => submits })
+  })
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Toolbar help' }).click()
+  const help = page.getByRole('dialog', { name: 'Toolbar help' })
+  await expect(help).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+  await help.getByRole('region', { name: 'Toolbar guide' }).focus()
+  await page.keyboard.press('ControlOrMeta+Enter')
+  expect(await page.evaluate(() => (window as unknown as { helpSubmitCount(): number }).helpSubmitCount())).toBe(0)
+  await help.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Toolbar help' }).click()
+  await host.evaluate((element) => { element.remove(); document.body.append(element) })
+  await expect(help).toBeHidden()
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Toolbar help' }).click()
+  await help.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(trigger).toBeFocused()
+})
