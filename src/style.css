@@ -117,28 +117,28 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .editor input[type="checkbox"] { margin-right: .4em; }
 .status { min-height: 0; margin: 0; color: var(--error); }
 .status:not(:empty) { padding: 0 16px 12px; }
-dialog { max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--border); border-radius: 8px; padding: 20px; color: var(--foreground); background: var(--background); }
+dialog { min-width: min(320px, calc(100vw - 2rem)); max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--border); border-radius: 8px; padding: 20px; color: var(--foreground); background: var(--background); }
 dialog::backdrop { background: #0007; }
-dialog form { display: grid; gap: 10px; }
+dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 dialog .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 dialog .dialog-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; padding: 6px; }
 dialog .dialog-close svg { display: block; width: 18px; height: 18px; }
 dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--foreground); background: var(--background); }
 dialog .checkbox-label { display: flex; gap: 8px; align-items: center; }
-dialog .about-content { display: grid; gap: 10px; }
+dialog .about-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 dialog .about-content p { margin: 0; }
-dialog .help-content { display: grid; gap: 10px; }
-dialog .help-body { max-height: min(65vh, 32rem); overflow: auto; }
+dialog .help-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+dialog .help-body { max-height: min(65vh, 32rem); overflow: auto; overflow-wrap: anywhere; }
 dialog .help-body p { margin: 0 0 10px; }
 dialog .help-body dl { margin: 0 0 10px; }
 dialog .help-body dt { font-weight: bold; }
 dialog .help-body dd { margin: 0 0 10px; }
 a { color: var(--accent); }
-dialog .buttons { display: flex; gap: 8px; }
+dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 dialog .buttons button { border-color: var(--border); }
 dialog .error { margin: 0; color: var(--error); }
 dialog [hidden] { display: none; }
-.link-tabs, .image-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border-subtle); }
+.link-tabs, .image-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border-subtle); }
 .link-tabs [aria-selected="true"], .image-tabs [aria-selected="true"] { border-color: var(--selected-border); background: var(--selected); }
 #link-specific-panel:not([hidden]), #image-specific-panel:not([hidden]) { display: grid; gap: 10px; }
 .link-search-status, .image-search-status, .image-upload-hint { margin: 0; }
