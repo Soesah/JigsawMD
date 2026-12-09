@@ -129,10 +129,19 @@ dialog .about-content { display: grid; grid-template-columns: minmax(0, 1fr); ga
 dialog .about-content p { margin: 0; }
 dialog .help-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 dialog .help-body { max-height: min(65vh, 32rem); overflow: auto; overflow-wrap: anywhere; }
-dialog .help-body p { margin: 0 0 10px; }
-dialog .help-body dl { margin: 0 0 10px; }
-dialog .help-body dt { font-weight: bold; }
-dialog .help-body dd { margin: 0 0 10px; }
+dialog .help-body p { margin: 0 0 14px; }
+dialog .help-section { margin: 0 0 18px; }
+dialog .help-section h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle); font-size: 1em; }
+dialog .help-section dl { display: grid; gap: 12px; margin: 0; }
+dialog .help-entry dt { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+dialog .help-entry dd { margin: 3px 0 0 40px; }
+dialog .help-body code { padding: 1px 3px; border-radius: 3px; color: var(--foreground); background: var(--muted-surface); font-family: ui-monospace, monospace; font-size: .9em; }
+dialog .help-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 2px; min-width: 32px; height: 32px; padding: 4px 6px; border: 1px solid var(--border-subtle); border-radius: 5px; background: var(--surface); font-weight: normal; }
+dialog .help-button svg { display: block; width: 18px; height: 18px; }
+dialog .help-button svg + svg { width: 12px; height: 12px; }
+dialog .help-button img { display: block; width: 28px; height: 28px; }
+dialog .help-save { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
+@media (max-width: 240px) { dialog .help-entry dd { margin-left: 0; } }
 a { color: var(--accent); }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 dialog .buttons button { border-color: var(--border); }

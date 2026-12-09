@@ -109,7 +109,7 @@ export class JigsawMdElement extends HTMLElement {
             </button>
             <div class="menu" role="menu" aria-label="JigsawMD" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span>Settings</span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span>Toolbar help</span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span>Markdown help</span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span>About</span></button>
             </div>
           </div>
@@ -165,7 +165,7 @@ export class JigsawMdElement extends HTMLElement {
       }))
     })
     this.aboutDialog = new AboutDialog()
-    this.helpDialog = new HelpDialog()
+    this.helpDialog = new HelpDialog(icon, frontCrafterLogo)
     this.linkDialog = new LinkDialog(() => this.engine)
     this.imageDialog = new ImageDialog({
       getEngine: () => this.engine,
