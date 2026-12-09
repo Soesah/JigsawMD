@@ -36,6 +36,7 @@ button:hover:not(:disabled) { background: #e6ebf0; }
 button[aria-pressed="true"] { background: #d7e8ff; border-color: #8dbaff; }
 button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
+.toolbar .brand { display: block; width: 28px; height: 28px; flex: none; align-self: center; margin: 2px 6px 2px 2px; }
 .toolbar [data-action="h1"], .toolbar [data-action="bullet-list"], .toolbar .menu-wrap,
 .toolbar [data-action="link"], .toolbar [data-action="undo"] { margin-left: 5px; }
 .menu-wrap { position: relative; margin-left: 5px; }

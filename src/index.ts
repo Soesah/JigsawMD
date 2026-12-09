@@ -2,6 +2,7 @@ import { EditorEngine, type EditorAction } from './editor'
 import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
 import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
 import styles from './style.css?inline'
+import frontCrafterLogo from './front-crafter.svg?inline'
 
 export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
@@ -80,6 +81,7 @@ export class JigsawMdElement extends HTMLElement {
       <style>${styles}</style>
       <div class="shell">
         <div class="toolbar" part="toolbar" role="group" aria-label="Formatting toolbar">
+          <img class="brand" src="${frontCrafterLogo}" alt="Front Crafter" width="28" height="28" draggable="false">
           ${controls.map(({ action, label, toggle }) =>
             `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
           <div class="menu-wrap">

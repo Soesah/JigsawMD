@@ -859,6 +859,60 @@ test('formats multiple blocks from the keyboard with labelled, decorative toolba
   await expect(page.getByRole('button', { name: 'Save' }).locator('svg')).toHaveCount(0)
 })
 
+test('starts the toolbar with compact, non-interactive Front Crafter branding', async ({ page }) => {
+  const toolbar = page.getByRole('group', { name: 'Formatting toolbar' })
+  const brand = toolbar.getByRole('img', { name: 'Front Crafter', exact: true })
+  await expect(brand).toBeVisible()
+  await expect(brand).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  expect(await brand.evaluate((element) => ({
+    first: element === element.parentElement!.firstElementChild,
+    loaded: (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0,
+    tabIndex: (element as HTMLElement).tabIndex,
+  }))).toEqual({ first: true, loaded: true, tabIndex: -1 })
+  const brandBox = (await brand.boundingBox())!
+  const bold = page.getByRole('button', { name: 'Bold', exact: true })
+  const boldBox = (await bold.boundingBox())!
+  expect(brandBox.width).toBe(28)
+  expect(brandBox.height).toBe(28)
+  expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(boldBox.x)
+  expect(Math.abs(brandBox.y + brandBox.height / 2 - boldBox.y - boldBox.height / 2)).toBeLessThan(1)
+  await setValue(page, 'Keyboard formatting')
+  await page.getByRole('textbox', { name: 'Markdown editor' }).click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await bold.focus()
+  await brand.evaluate((element) => (element as HTMLElement).focus())
+  await expect(bold).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await markdown(page)).toBe('**Keyboard formatting**')
+})
+
+test('keeps branded toolbars within narrow layouts and isolates logos across instances', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.evaluate(() => document.body.append(document.createElement('jigsaw-md')))
+  const toolbars = page.getByRole('group', { name: 'Formatting toolbar' })
+  await expect(toolbars).toHaveCount(2)
+  for (const toolbar of await toolbars.all()) {
+    const brand = toolbar.getByRole('img', { name: 'Front Crafter', exact: true })
+    await expect(brand).toBeVisible()
+    await expect(brand).toHaveAttribute('src', /^data:image\/svg\+xml/)
+    const box = (await toolbar.boundingBox())!
+    const brandBox = (await brand.boundingBox())!
+    expect(brandBox.x).toBeGreaterThanOrEqual(box.x)
+    expect(brandBox.y).toBeGreaterThanOrEqual(box.y)
+    expect(brandBox.height).toBe(28)
+    const outside = await toolbar.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      return [...element.querySelectorAll('button, img')].filter((child) => {
+        const rect = child.getBoundingClientRect()
+        return rect.width > 0 && (rect.left < bounds.left || rect.right > bounds.right || rect.bottom > bounds.bottom)
+      }).length
+    })
+    expect(outside).toBe(0)
+    const saveBox = (await toolbar.getByRole('button', { name: 'Save' }).boundingBox())!
+    expect(saveBox.y).toBeGreaterThan(brandBox.y)
+  }
+})
+
 test('edits existing link text and URL without losing unchanged formatting', async ({ page }) => {
   await setValue(page, '[**Old label**](https://old.example)')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })
