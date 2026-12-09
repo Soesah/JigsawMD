@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test'
+import type { JigsawMdElement } from '../src/index'
+
+test('confirmation buttons use accessible green states in both themes', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('jigsaw-md')
+  await editor.evaluate((element) => { (element as JigsawMdElement).selectImage = () => '/image.png' })
+  const contrast = async (selector: string) => page.getByRole('button', { name: selector, exact: true }).evaluate((button) => {
+    const style = getComputedStyle(button)
+    const luminance = (color: string) => {
+      const channels = color.match(/\d+/g)!.slice(0, 3).map((part) => {
+        const value = Number(part) / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+    }
+    const foreground = luminance(style.color)
+    const background = luminance(style.backgroundColor)
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+  })
+
+  for (const theme of ['light', 'dark'] as const) {
+    await editor.evaluate((element, value) => { (element as JigsawMdElement).theme = value }, theme)
+    const save = page.getByRole('button', { name: 'Save', exact: true })
+    await expect(save).toHaveCSS('background-color', 'rgb(76, 145, 31)')
+    expect(await contrast('Save')).toBeGreaterThanOrEqual(4.5)
+    await save.hover()
+    await expect(save).toHaveCSS('background-color', 'rgb(88, 162, 40)')
+    expect(await contrast('Save')).toBeGreaterThanOrEqual(4.5)
+    await save.focus()
+    await page.keyboard.press('Tab')
+    await save.focus()
+    await expect(save).toHaveCSS('outline-style', 'solid')
+    await page.getByRole('button', { name: 'Edit link' }).click()
+    const applyLink = page.getByRole('button', { name: 'Apply link' })
+    await expect(applyLink).toHaveCSS('background-color', 'rgb(76, 145, 31)')
+    expect(await contrast('Apply link')).toBeGreaterThanOrEqual(4.5)
+    await expect(page.getByRole('button', { name: 'Remove link' })).not.toHaveCSS('background-color', 'rgb(76, 145, 31)')
+    await page.getByRole('button', { name: 'Close dialog' }).click()
+    await page.getByRole('button', { name: 'Insert image' }).click()
+    const applyImage = page.getByRole('button', { name: 'Apply image' })
+    await expect(applyImage).toBeDisabled()
+    await expect(applyImage).not.toHaveCSS('background-color', 'rgb(76, 145, 31)')
+    expect(await contrast('Apply image')).toBeGreaterThanOrEqual(4.5)
+    await page.getByRole('button', { name: 'Choose or upload image' }).click()
+    await expect(applyImage).toBeEnabled()
+    await expect(applyImage).toHaveCSS('background-color', 'rgb(76, 145, 31)')
+    expect(await contrast('Apply image')).toBeGreaterThanOrEqual(4.5)
+    await applyImage.hover()
+    await expect(applyImage).toHaveCSS('background-color', 'rgb(88, 162, 40)')
+    expect(await contrast('Apply image')).toBeGreaterThanOrEqual(4.5)
+    await page.getByRole('button', { name: 'Close dialog' }).click()
+  }
+})

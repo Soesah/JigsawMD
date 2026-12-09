@@ -11,8 +11,9 @@
   --selected: #d7e8ff;
   --selected-border: #8dbaff;
   --accent: #0969da;
-  --accent-hover: #0758b9;
-  --accent-text: #fff;
+  --confirm: #4c911f;
+  --confirm-hover: #58a228;
+  --confirm-text: #0d1117;
   --muted-text: #57606a;
   --error: #b42318;
   color-scheme: light;
@@ -33,8 +34,6 @@
   --selected: #193d66;
   --selected-border: #58a6ff;
   --accent: #58a6ff;
-  --accent-hover: #79b8ff;
-  --accent-text: #0d1117;
   --muted-text: #b1bac4;
   --error: #ffaba8;
 }
@@ -93,8 +92,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.submit { margin-left: auto; gap: 4px; color: var(--accent-text); background: var(--accent); }
-.submit:hover:not(:disabled) { background: var(--accent-hover); }
+.submit { margin-left: auto; gap: 4px; }
+.submit, dialog .buttons button[type="submit"] { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
+.submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
+.submit:disabled, dialog .buttons button[type="submit"]:disabled {
+  color: var(--muted-text); background: var(--muted-surface); border-color: var(--border); opacity: 1;
+}
 .editor {
   min-height: 220px;
   padding: 16px;
