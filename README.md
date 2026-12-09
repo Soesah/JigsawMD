@@ -4,11 +4,14 @@ JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for e
 
 ## Setup
 
-Install the package in an application with an ES module bundler:
+From this repository, install dependencies and build the package:
 
 ```sh
-npm install jigsaw-md
+npm install
+npm run build
 ```
+
+For a local checkout, install it in an application with `npm install /path/to/JigsawMD`. Then import it with an ES module bundler:
 
 ```html
 <jigsaw-md></jigsaw-md>
@@ -51,7 +54,7 @@ The host owns storage and submission; JigsawMD does not save documents or upload
 
 ## Editing and Markdown
 
-The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog calls the host to select or upload an image and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. The table controls insert a header and rows and add or remove rows and columns. Tab and Shift+Tab move between table cells.
+The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog calls the host to select or upload an image and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. The table controls insert a header and rows and add or remove rows and columns. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 
 At the start of a paragraph, type one of these markers followed by a space:
 
@@ -62,6 +65,8 @@ At the start of a paragraph, type one of these markers followed by a space:
 | One or more digits followed by `.` + Space, e.g. `1.` | Numbered list |
 | `>` + Space | Blockquote |
 | `` ``` `` or `~~~` + Space | Fenced code block |
+
+While typing within a block, `**bold**`, `*italic*`, `~~strikethrough~~`, and `` `code` `` become formatted as soon as the closing marker is typed.
 
 The component parses and emits GFM, including task lists, table alignment, autolinks, and fenced code-block languages. Supported rich formatting is retained when pasting; unsupported markup is simplified and executable content is discarded. Link URLs accept HTTP(S), `mailto:`, `tel:`, and relative URLs; images accept HTTP(S) and relative URLs. Image alt text can be left empty for decorative images.
 
@@ -79,3 +84,5 @@ npm test                    # Chromium, Firefox, and WebKit
 ```
 
 To run one browser, use `npm test -- --project=chromium`.
+
+The editing engine is in `src/editor.ts`; the link and image dialogs are in `src/dialogs/`.

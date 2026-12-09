@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  color: #24292f;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+.shell {
+  border: 1px solid #b8c2cc;
+  border-radius: 8px;
+  background: white;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid #d5dce3;
+  background: #f6f8fa;
+}
+
+button, input { font: inherit; }
+button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #e6ebf0; }
+button[aria-pressed="true"] { background: #d7e8ff; border-color: #8dbaff; }
+button:disabled { opacity: .42; cursor: not-allowed; }
+.toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
+.toolbar [data-action="h1"], .toolbar [data-action="bullet-list"], .toolbar [data-action="table"],
+.toolbar [data-action="link"], .toolbar [data-action="undo"] { margin-left: 5px; }
+.toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
+button:focus-visible, input:focus-visible, .editor:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+.submit { margin-left: auto; gap: 4px; color: white; background: #0969da; }
+.submit:hover:not(:disabled) { background: #0758b9; }
+.editor {
+  min-height: 220px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.editor > :first-child { margin-top: 0; }
+.editor > :last-child { margin-bottom: 0; }
+.editor h1, .editor h2, .editor h3 { line-height: 1.25; }
+.editor blockquote { margin-left: 0; padding-left: 1em; border-left: 4px solid #d5dce3; color: #57606a; }
+.editor pre { overflow: auto; padding: 12px; background: #f1f3f5; border-radius: 5px; }
+.editor code { font-family: ui-monospace, monospace; background: #f1f3f5; }
+.editor pre code { background: none; }
+.editor img { max-width: 100%; height: auto; }
+.editor table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
+.editor th, .editor td { min-width: 5em; padding: 6px 10px; border: 1px solid #b8c2cc; }
+.editor th { background: #f6f8fa; }
+.editor input[type="checkbox"] { margin-right: .4em; }
+.status { min-height: 0; margin: 0; color: #b42318; }
+.status:not(:empty) { padding: 0 16px 12px; }
+dialog { max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid #b8c2cc; border-radius: 8px; padding: 20px; }
+dialog::backdrop { background: #0007; }
+dialog form { display: grid; gap: 10px; }
+dialog input { width: 100%; padding: 8px; border: 1px solid #8c959f; border-radius: 5px; }
+dialog .buttons { display: flex; gap: 8px; }
+dialog .buttons button { border-color: #b8c2cc; }
+dialog .error { margin: 0; color: #b42318; }

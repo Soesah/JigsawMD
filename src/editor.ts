@@ -1,0 +1,774 @@
+import { cleanHtml, renderMarkdown, safeUrl, serializeMarkdown } from './markdown'
+
+type Point = { path: number[]; offset: number }
+type Bookmark = { anchor: Point; focus: Point }
+type Snapshot = { html: string; selection: Bookmark | null }
+export type EditorAction =
+  | 'bold' | 'italic' | 'strike' | 'inline-code'
+  | 'h1' | 'h2' | 'h3' | 'bullet-list' | 'ordered-list' | 'quote' | 'code-block'
+  | 'table' | 'add-row' | 'delete-row' | 'add-column' | 'delete-column' | 'delete-table'
+
+const blockSelector = 'p,div,h1,h2,h3,h4,h5,h6,li,pre,blockquote,td,th'
+const inlineTags: Partial<Record<EditorAction, string>> = {
+  bold: 'strong', italic: 'em', strike: 'del', 'inline-code': 'code',
+}
+
+function selectionFor(root: HTMLElement): Selection | null {
+  const tree = root.getRootNode()
+  if (tree instanceof ShadowRoot && 'getSelection' in tree) {
+    return (tree as ShadowRoot & { getSelection(): Selection | null }).getSelection()
+  }
+  return root.ownerDocument.getSelection()
+}
+
+function point(root: Node, node: Node, offset: number): Point | null {
+  const path: number[] = []
+  while (node !== root) {
+    const parent: Node | null = node.parentNode
+    if (!parent) return null
+    path.unshift([...parent.childNodes].indexOf(node as ChildNode))
+    node = parent
+  }
+  return { path, offset }
+}
+
+function resolve(root: Node, location: Point): [Node, number] {
+  let node = root
+  for (const index of location.path) {
+    if (!node.childNodes[index]) break
+    node = node.childNodes[index]
+  }
+  const length = node.nodeType === Node.TEXT_NODE ? (node.textContent?.length ?? 0) : node.childNodes.length
+  return [node, Math.min(location.offset, length)]
+}
+
+function closest(node: Node | null, selector: string, root: HTMLElement): HTMLElement | null {
+  const element = node instanceof Element ? node : node?.parentElement
+  const found = element?.closest<HTMLElement>(selector) ?? null
+  return found && root.contains(found) && found !== root ? found : null
+}
+
+export class EditorEngine {
+  private history: Snapshot[] = []
+  private historyIndex = 0
+  private lastTyping = 0
+  private lastTypingSelection = ''
+  private savedRange: Range | null = null
+  private composing = false
+  private compositionStartIndex: number | null = null
+  private beforeSelection = ''
+  private listeners = new AbortController()
+
+  constructor(
+    readonly root: HTMLElement,
+    private readonly changed: () => void,
+    private readonly selectionChanged: () => void,
+  ) {
+    const signal = this.listeners.signal
+    root.addEventListener('beforeinput', (event) => this.beforeInput(event as InputEvent), { signal })
+    root.addEventListener('input', (event) => this.input(event as InputEvent), { signal })
+    root.addEventListener('paste', (event) => this.paste(event), { signal })
+    root.addEventListener('keydown', (event) => this.keydown(event), { signal })
+    root.addEventListener('click', (event) => {
+      if (event.target instanceof HTMLImageElement && root.contains(event.target)) {
+        const range = document.createRange()
+        range.selectNode(event.target)
+        this.select(range)
+        this.selectionChanged()
+      }
+    }, { signal })
+    root.addEventListener('compositionstart', () => {
+      this.composing = true
+      this.compositionStartIndex = this.historyIndex
+      this.lastTyping = 0
+    }, { signal })
+    root.addEventListener('compositionend', () => {
+      this.composing = false
+      this.lastTyping = 0
+    }, { signal })
+    root.addEventListener('change', (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') {
+        event.target.toggleAttribute('checked', event.target.checked)
+        this.commit(false)
+      }
+    }, { signal })
+    root.ownerDocument.addEventListener('selectionchange', () => {
+      const range = this.currentRange()
+      if (range) {
+        this.savedRange = range.cloneRange()
+        this.selectionChanged()
+      }
+    }, { signal })
+    this.setMarkdown('')
+  }
+
+  destroy(): void {
+    this.listeners.abort()
+    this.savedRange = null
+  }
+
+  getMarkdown(): string {
+    return serializeMarkdown(this.root)
+  }
+
+  setMarkdown(markdown: string): void {
+    if (this.history.length && markdown === this.getMarkdown()) return
+    this.root.replaceChildren(renderMarkdown(markdown))
+    if (!this.root.textContent?.trim() && !this.root.querySelector('img,table,hr,input')) {
+      this.root.replaceChildren(this.emptyParagraph())
+    }
+    this.savedRange = null
+    this.history = [this.snapshot()]
+    this.historyIndex = 0
+    this.lastTyping = 0
+    this.selectionChanged()
+  }
+
+  get canUndo(): boolean { return this.historyIndex > 0 }
+  get canRedo(): boolean { return this.historyIndex < this.history.length - 1 }
+
+  undo(): void { this.travel(-1) }
+  redo(): void { this.travel(1) }
+
+  private travel(direction: -1 | 1): void {
+    const next = this.historyIndex + direction
+    if (next < 0 || next >= this.history.length) return
+    this.historyIndex = next
+    const state = this.history[next]
+    this.root.innerHTML = state.html
+    this.restoreBookmark(state.selection)
+    this.lastTyping = 0
+    this.changed()
+    this.selectionChanged()
+  }
+
+  private bookmark(): Bookmark | null {
+    const selection = selectionFor(this.root)
+    if (!selection) return null
+    const range = this.currentRange()
+    if (!range) return null
+    const inside = selection.anchorNode && selection.focusNode &&
+      this.root.contains(selection.anchorNode) && this.root.contains(selection.focusNode)
+    const anchor = inside
+      ? point(this.root, selection.anchorNode!, selection.anchorOffset)
+      : point(this.root, range.startContainer, range.startOffset)
+    const focus = inside
+      ? point(this.root, selection.focusNode!, selection.focusOffset)
+      : point(this.root, range.endContainer, range.endOffset)
+    return anchor && focus ? { anchor, focus } : null
+  }
+
+  private restoreBookmark(bookmark: Bookmark | null): void {
+    this.root.focus()
+    if (!bookmark) {
+      const range = document.createRange()
+      range.selectNodeContents(this.root)
+      range.collapse(false)
+      this.select(range)
+      return
+    }
+    const selection = selectionFor(this.root)
+    if (!selection) return
+    const [anchor, anchorOffset] = resolve(this.root, bookmark.anchor)
+    const [focus, focusOffset] = resolve(this.root, bookmark.focus)
+    selection.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset)
+    this.savedRange = this.currentRange()?.cloneRange() ?? null
+  }
+
+  private snapshot(): Snapshot {
+    return { html: this.root.innerHTML, selection: this.bookmark() }
+  }
+
+  private commit(group: boolean, composition = this.composing): void {
+    const now = Date.now()
+    const current = this.snapshot()
+    if (current.html === this.history[this.historyIndex]?.html) return
+    this.history = this.history.slice(0, this.historyIndex + 1)
+    if (composition && this.compositionStartIndex !== null && this.historyIndex > this.compositionStartIndex) {
+      this.history[this.historyIndex] = current
+    } else if (group && this.lastTyping && now - this.lastTyping < 900 &&
+        this.beforeSelection === this.lastTypingSelection && this.historyIndex > 0) {
+      this.history[this.historyIndex] = current
+    } else {
+      this.history.push(current)
+      this.historyIndex++
+    }
+    this.lastTyping = group ? now : 0
+    this.lastTypingSelection = JSON.stringify(current.selection)
+    this.changed()
+    this.selectionChanged()
+  }
+
+  private beforeInput(event: InputEvent): void {
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      event.preventDefault()
+      if (event.inputType === 'historyUndo') this.undo()
+      else this.redo()
+      return
+    }
+    if (!this.composing && event.inputType !== 'insertCompositionText') this.compositionStartIndex = null
+    this.beforeSelection = JSON.stringify(this.bookmark())
+    if (this.history[this.historyIndex]) this.history[this.historyIndex] = this.snapshot()
+    if (this.composing || event.isComposing) return
+    if (event.inputType === 'insertParagraph' && closest(this.currentRange()?.startContainer ?? null, 'pre', this.root)) {
+      event.preventDefault()
+      this.insertText('\n')
+      return
+    }
+    if (event.inputType === 'insertParagraph' && closest(this.currentRange()?.startContainer ?? null, 'td,th', this.root)) {
+      event.preventDefault()
+      this.nextCell(false)
+      return
+    }
+    if (event.inputType === 'insertText' && event.data) {
+      if (event.data === ' ' && this.applyShortcut()) event.preventDefault()
+      else if (['*', '~', '`'].includes(event.data) && this.applyInlineShortcut(event.data)) event.preventDefault()
+    }
+  }
+
+  private input(event: InputEvent): void {
+    event.stopPropagation()
+    const group = event.inputType === 'insertText' && event.data !== ' ' && !this.composing
+    const composition = this.composing ||
+      (event.inputType === 'insertCompositionText' && this.compositionStartIndex !== null)
+    this.commit(group, composition)
+    if (composition && !this.composing) this.compositionStartIndex = null
+    const range = this.currentRange()
+    if (range) this.savedRange = range.cloneRange()
+  }
+
+  private keydown(event: KeyboardEvent): void {
+    if (event.isComposing) return
+    const mod = event.metaKey || event.ctrlKey
+    if (mod && !event.altKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'z' || key === 'y') {
+        event.preventDefault()
+        if (key === 'y' || event.shiftKey) this.redo()
+        else this.undo()
+      } else if (['b', 'i'].includes(key) && !event.shiftKey) {
+        event.preventDefault()
+        this.action(key === 'b' ? 'bold' : 'italic')
+      }
+    } else if (event.key === 'Tab' && this.nextCell(event.shiftKey)) {
+      event.preventDefault()
+    }
+  }
+
+  private currentRange(): Range | null {
+    const selection = selectionFor(this.root)
+    if (!selection?.rangeCount) return null
+    const range = selection.getRangeAt(0)
+    if (this.root.contains(range.commonAncestorContainer)) return range
+    const roots: ShadowRoot[] = []
+    let tree: Node = this.root
+    while (tree.getRootNode() instanceof ShadowRoot) {
+      const shadow = tree.getRootNode() as ShadowRoot
+      roots.push(shadow)
+      tree = shadow.host
+    }
+    const composed = selection.getComposedRanges?.({ shadowRoots: roots })[0]
+    if (!composed || !this.root.contains(composed.startContainer) || !this.root.contains(composed.endContainer)) return null
+    const result = document.createRange()
+    result.setStart(composed.startContainer, composed.startOffset)
+    result.setEnd(composed.endContainer, composed.endOffset)
+    return result
+  }
+
+  private select(range: Range): void {
+    const selection = selectionFor(this.root)
+    if (!selection) return
+    selection.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset)
+    this.savedRange = range.cloneRange()
+  }
+
+  private restoreRange(preferSaved = false): Range {
+    const current = this.currentRange()
+    if (current && !preferSaved) this.savedRange = current.cloneRange()
+    this.root.focus()
+    if (this.savedRange && this.root.contains(this.savedRange.commonAncestorContainer)) {
+      this.select(this.savedRange)
+      return this.savedRange.cloneRange()
+    }
+    const range = document.createRange()
+    range.selectNodeContents(this.root)
+    range.collapse(false)
+    this.select(range)
+    return range
+  }
+
+  private caret(node: Node, atEnd = false): void {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    range.collapse(!atEnd)
+    this.select(range)
+  }
+
+  private emptyParagraph(): HTMLParagraphElement {
+    const paragraph = document.createElement('p')
+    paragraph.append(document.createElement('br'))
+    return paragraph
+  }
+
+  private transact(change: (range: Range) => void, preferSaved = false): void {
+    const range = this.restoreRange(preferSaved)
+    this.history[this.historyIndex] = this.snapshot()
+    change(range)
+    this.commit(false)
+  }
+
+  private applyShortcut(): boolean {
+    const range = this.currentRange()
+    if (!range?.collapsed) return false
+    const block = closest(range.startContainer, blockSelector, this.root)
+    if (!block || block.matches('pre,td,th,li,blockquote')) return false
+    const prefixRange = range.cloneRange()
+    prefixRange.selectNodeContents(block)
+    prefixRange.setEnd(range.startContainer, range.startOffset)
+    const prefix = prefixRange.toString()
+    const heading = /^(#{1,6})$/.exec(prefix)
+    const list = /^([-+*]|\d+\.)$/.test(prefix)
+    if (!heading && !list && prefix !== '>' && prefix !== '```' && prefix !== '~~~') return false
+    this.transact(() => {
+      prefixRange.deleteContents()
+      if (heading) this.replaceBlock(block, `h${heading[1].length}`)
+      else if (list) {
+        const ordered = /^\d/.test(prefix)
+        this.makeList(block, ordered ? 'ol' : 'ul', ordered ? prefix.slice(0, -1) : undefined)
+      }
+      else if (prefix === '>') this.replaceBlock(block, 'blockquote')
+      else this.replaceBlock(block, 'pre')
+    })
+    return true
+  }
+
+  private applyInlineShortcut(character: string): boolean {
+    const range = this.currentRange()
+    if (!range?.collapsed || range.startContainer.nodeType !== Node.TEXT_NODE ||
+        closest(range.startContainer, 'code,pre', this.root)) return false
+    const node = range.startContainer
+    const prefix = (node.textContent ?? '').slice(0, range.startOffset) + character
+    const rules: { pattern: RegExp; tag: string; delimiter: string }[] = [
+      { pattern: /\*\*([^*\n]+)\*\*$/, tag: 'strong', delimiter: '*' },
+      { pattern: /\*([^*\n]+)\*$/, tag: 'em', delimiter: '*' },
+      { pattern: /~~([^~\n]+)~~$/, tag: 'del', delimiter: '~' },
+      { pattern: /`([^`\n]+)`$/, tag: 'code', delimiter: '`' },
+    ]
+    for (const { pattern, tag, delimiter } of rules) {
+      const match = pattern.exec(prefix)
+      if (!match || match[1] !== match[1].trim() ||
+          prefix[match.index - 1] === delimiter || prefix[match.index - 1] === '\\') continue
+      this.transact((selection) => {
+        selection.setStart(node, range.startOffset - (match[0].length - 1))
+        selection.setEnd(node, range.startOffset)
+        selection.deleteContents()
+        const mark = document.createElement(tag)
+        mark.textContent = match[1]
+        selection.insertNode(mark)
+        const boundary = document.createTextNode('\u200b')
+        mark.after(boundary)
+        selection.setStart(boundary, 1)
+        selection.collapse(true)
+        this.select(selection)
+      })
+      return true
+    }
+    return false
+  }
+
+  private replaceBlock(block: HTMLElement, tag: string): void {
+    const replacement = document.createElement(tag)
+    if (tag === 'pre') {
+      const code = document.createElement('code')
+      code.textContent = block.textContent ?? ''
+      if (!code.hasChildNodes()) code.append(document.createElement('br'))
+      replacement.append(code)
+    } else replacement.append(...block.childNodes)
+    if (!replacement.textContent && !replacement.querySelector('br,img,input')) {
+      replacement.append(document.createElement('br'))
+    }
+    block.replaceWith(replacement)
+    this.caret(tag === 'pre' ? replacement.firstChild! : replacement)
+  }
+
+  private makeList(block: HTMLElement, tag: 'ul' | 'ol', start?: string): void {
+    const list = document.createElement(tag)
+    if (tag === 'ol' && start && Number(start) !== 1) list.setAttribute('start', start)
+    const item = document.createElement('li')
+    item.append(...block.childNodes)
+    if (!item.textContent && !item.querySelector('br,img,input')) item.append(document.createElement('br'))
+    list.append(item)
+    block.replaceWith(list)
+    this.caret(item)
+  }
+
+  private toggleList(block: HTMLElement, tag: 'ul' | 'ol'): void {
+    const item = block.closest('li')
+    const list = item?.parentElement
+    if (item && list && this.root.contains(list) && list.matches('ul,ol')) {
+      if (list.localName !== tag) {
+        const replacement = document.createElement(tag)
+        replacement.append(...list.childNodes)
+        list.replaceWith(replacement)
+        this.caret(item, true)
+      } else {
+        const paragraph = this.liftListItem(item, list)
+        this.caret(paragraph, true)
+      }
+    } else if (!block.matches('td,th,pre')) this.makeList(block, tag)
+  }
+
+  private liftListItem(item: HTMLElement, list: HTMLElement): HTMLElement {
+    const after = list.cloneNode(false) as HTMLElement
+    while (item.nextSibling) after.append(item.nextSibling)
+    const paragraph = document.createElement('p')
+    paragraph.append(...item.childNodes)
+    list.after(paragraph)
+    if (after.childNodes.length) paragraph.after(after)
+    item.remove()
+    if (!list.children.length) list.remove()
+    return paragraph
+  }
+
+  private toggleInline(range: Range, tag: string): void {
+    const mark = closest(range.commonAncestorContainer, tag, this.root)
+    if (mark && mark.contains(range.startContainer) && mark.contains(range.endContainer)) {
+      if (range.collapsed) {
+        const text = document.createTextNode('\u200b')
+        mark.after(text)
+        this.caret(text, true)
+        return
+      }
+      const before = range.cloneRange()
+      before.selectNodeContents(mark)
+      before.setEnd(range.startContainer, range.startOffset)
+      const after = range.cloneRange()
+      after.selectNodeContents(mark)
+      after.setStart(range.endContainer, range.endOffset)
+      const beforeMark = mark.cloneNode(false) as HTMLElement
+      const afterMark = mark.cloneNode(false) as HTMLElement
+      beforeMark.append(before.cloneContents())
+      afterMark.append(after.cloneContents())
+      const selected = range.cloneContents()
+      const start = document.createTextNode('')
+      const end = document.createTextNode('')
+      const replacement = document.createDocumentFragment()
+      if (beforeMark.hasChildNodes()) replacement.append(beforeMark)
+      replacement.append(start, selected, end)
+      if (afterMark.hasChildNodes()) replacement.append(afterMark)
+      mark.replaceWith(replacement)
+      const selectedRange = document.createRange()
+      selectedRange.setStartAfter(start)
+      selectedRange.setEndBefore(end)
+      this.select(selectedRange)
+      return
+    }
+    const wrapper = document.createElement(tag)
+    if (range.collapsed) wrapper.append(document.createTextNode('\u200b'))
+    else wrapper.append(range.extractContents())
+    range.insertNode(wrapper)
+    this.caret(wrapper, true)
+  }
+
+  private textBlocks(range: Range): HTMLElement[] {
+    const blocks: HTMLElement[] = []
+    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      if (!node.textContent || !range.intersectsNode(node)) continue
+      const block = closest(node, blockSelector, this.root)
+      if (block && !blocks.includes(block)) blocks.push(block)
+    }
+    return blocks
+  }
+
+  private rangeInBlock(range: Range, block: HTMLElement): Range {
+    const part = document.createRange()
+    part.selectNodeContents(block)
+    if (block.contains(range.startContainer)) part.setStart(range.startContainer, range.startOffset)
+    if (block.contains(range.endContainer)) part.setEnd(range.endContainer, range.endOffset)
+    return part
+  }
+
+  private formatInline(range: Range, tag: string): void {
+    if (range.collapsed) {
+      this.toggleInline(range, tag)
+      return
+    }
+    const blocks = this.textBlocks(range)
+    if (!blocks.length) {
+      this.toggleInline(range, tag)
+      return
+    }
+    const ranges = blocks.map((block) => this.rangeInBlock(range, block))
+    for (const part of ranges.reverse()) {
+      if (!part.collapsed) this.toggleInline(part, tag)
+    }
+  }
+
+  action(action: EditorAction): void {
+    this.transact((range) => {
+      const inline = inlineTags[action]
+      if (inline) return this.formatInline(range, inline)
+      let block = closest(range.startContainer, blockSelector, this.root)
+      if (action === 'table') return this.insertTable(range)
+      if (action.includes('row') || action.includes('column') || action === 'delete-table') {
+        return this.editTable(range, action)
+      }
+      if (!block) return
+      if (block.matches('td,th')) return
+      if (action === 'bullet-list' || action === 'ordered-list') {
+        this.toggleList(block, action === 'bullet-list' ? 'ul' : 'ol')
+      } else if (/^h[1-3]$/.test(action)) {
+        if (block.localName === 'li' && block.parentElement?.matches('ul,ol')) {
+          block = this.liftListItem(block, block.parentElement)
+        }
+        this.replaceBlock(block, block.localName === action ? 'p' : action)
+      } else if (action === 'quote' || action === 'code-block') {
+        if (block.localName === 'li' && block.parentElement?.matches('ul,ol')) {
+          block = this.liftListItem(block, block.parentElement)
+        }
+        const tag = action === 'quote' ? 'blockquote' : 'pre'
+        this.replaceBlock(block, block.localName === tag ? 'p' : tag)
+      }
+    })
+  }
+
+  isActive(action: EditorAction): boolean {
+    const node = this.savedRange?.startContainer ?? null
+    const tag = inlineTags[action] ?? ({
+      h1: 'h1', h2: 'h2', h3: 'h3', 'bullet-list': 'ul', 'ordered-list': 'ol',
+      quote: 'blockquote', 'code-block': 'pre',
+    } as Partial<Record<EditorAction, string>>)[action]
+    return tag ? !!closest(node, tag, this.root) : false
+  }
+
+  inTable(): boolean {
+    return !!closest(this.savedRange?.startContainer ?? null, 'td,th', this.root)
+  }
+
+  canDeleteRow(): boolean {
+    const cell = closest(this.savedRange?.startContainer ?? null, 'td,th', this.root)
+    return !!cell && !!cell.closest('tbody')
+  }
+
+  canDeleteColumn(): boolean {
+    const cell = closest(this.savedRange?.startContainer ?? null, 'td,th', this.root)
+    return (cell?.closest('tr')?.cells.length ?? 0) > 1
+  }
+
+  insertLink(url: string, text?: string): void {
+    if (!safeUrl(url)) throw new Error('Enter a valid http, https, mailto, tel, or relative URL.')
+    this.transact((selected) => {
+      const blocks = selected.collapsed ? [] : this.textBlocks(selected)
+      if (blocks.length > 1) throw new Error('Select text within a single block to create a link.')
+      const range = blocks.length === 1 ? this.rangeInBlock(selected, blocks[0]) : selected
+      const existing = closest(range.commonAncestorContainer, 'a', this.root)
+      if (existing) {
+        existing.setAttribute('href', url.trim())
+        if (text !== undefined && text !== existing.textContent) existing.textContent = text
+        this.caret(existing, true)
+        return
+      }
+      const link = document.createElement('a')
+      link.setAttribute('href', url.trim())
+      if (range.collapsed || (text !== undefined && text !== range.toString())) {
+        range.deleteContents()
+        link.textContent = text || url.trim()
+      }
+      else link.append(range.extractContents())
+      range.insertNode(link)
+      this.caret(link, true)
+    })
+  }
+
+  linkUrl(): string {
+    return closest(this.savedRange?.startContainer ?? null, 'a', this.root)?.getAttribute('href') ?? ''
+  }
+
+  linkText(): string {
+    const range = this.savedRange
+    const existing = closest(range?.startContainer ?? null, 'a', this.root)
+    return existing?.textContent ?? range?.toString() ?? ''
+  }
+
+  removeLink(): void {
+    this.transact((range) => {
+      const link = closest(range.commonAncestorContainer, 'a', this.root)
+      if (!link) return
+      const last = link.lastChild
+      link.replaceWith(...link.childNodes)
+      if (last) this.caret(last, true)
+    })
+  }
+
+  captureInsertionRange(): Range {
+    return this.restoreRange().cloneRange()
+  }
+
+  selectedImage(): HTMLImageElement | null {
+    const range = this.savedRange
+    if (!range) return null
+    const node = range.startContainer
+    if (node instanceof HTMLImageElement && this.root.contains(node)) return node
+    if (range.endContainer === node && range.endOffset === range.startOffset + 1) {
+      const selected = node.childNodes[range.startOffset]
+      return selected instanceof HTMLImageElement ? selected : null
+    }
+    return null
+  }
+
+  insertImage(url: string, alt: string, range: Range): void {
+    if (!safeUrl(url, true)) throw new Error('The image callback returned an invalid URL.')
+    if (!this.root.contains(range.commonAncestorContainer)) throw new Error('The image insertion position is no longer available.')
+    this.savedRange = range
+    this.transact((selection) => {
+      const image = document.createElement('img')
+      image.setAttribute('src', url.trim())
+      image.setAttribute('alt', alt)
+      selection.deleteContents()
+      selection.insertNode(image)
+      selection.setStartAfter(image)
+      selection.collapse(true)
+      this.select(selection)
+    }, true)
+  }
+
+  private insertText(text: string): void {
+    this.transact((range) => {
+      range.deleteContents()
+      const node = document.createTextNode(text)
+      range.insertNode(node)
+      this.caret(node, true)
+    })
+  }
+
+  private paste(event: ClipboardEvent): void {
+    if (!event.clipboardData) return
+    event.preventDefault()
+    const html = event.clipboardData.getData('text/html')
+    const text = event.clipboardData.getData('text/plain')
+    if (!html && !text) return
+    this.transact((range) => {
+      const fragment = html ? cleanHtml(html) : document.createDocumentFragment()
+      if (!html) {
+        const lines = text.split(/\r?\n/)
+        lines.forEach((line, index) => {
+          if (index) fragment.append(document.createElement('br'))
+          fragment.append(document.createTextNode(line))
+        })
+      }
+      const only = fragment.childNodes.length === 1 ? fragment.firstChild : null
+      if (only instanceof HTMLElement && only.matches('p,div')) {
+        fragment.replaceChildren(...only.childNodes)
+      }
+      range.deleteContents()
+      const cell = closest(range.startContainer, 'td,th', this.root)
+      if (cell) {
+        for (const element of [...fragment.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,blockquote,pre,ul,ol,li,table,tr,td,th,br')].reverse()) {
+          if (element.localName === 'br') element.replaceWith(document.createTextNode(' '))
+          else element.replaceWith(...element.childNodes, document.createTextNode(' '))
+        }
+      }
+      const block = closest(range.startContainer, 'p,div,h1,h2,h3,h4,h5,h6,blockquote,pre', this.root)
+      const hasBlocks = [...fragment.childNodes].some((node) =>
+        node instanceof HTMLElement && node.matches('p,div,h1,h2,h3,h4,h5,h6,blockquote,pre,ul,ol,table,hr'))
+      if (hasBlocks && block?.parentElement === this.root && block.contains(range.endContainer)) {
+        const beforeRange = document.createRange()
+        beforeRange.selectNodeContents(block)
+        beforeRange.setEnd(range.startContainer, range.startOffset)
+        const afterRange = document.createRange()
+        afterRange.selectNodeContents(block)
+        afterRange.setStart(range.endContainer, range.endOffset)
+        const before = block.cloneNode(false) as HTMLElement
+        const after = block.cloneNode(false) as HTMLElement
+        before.append(beforeRange.cloneContents())
+        after.append(afterRange.cloneContents())
+        const last = fragment.lastChild
+        const nodes: Node[] = []
+        if (before.textContent || before.querySelector('img,input')) nodes.push(before)
+        nodes.push(...fragment.childNodes)
+        if (after.textContent || after.querySelector('img,input')) nodes.push(after)
+        block.replaceWith(...nodes)
+        if (last) this.caret(last, true)
+        return
+      }
+      const last = fragment.lastChild
+      range.insertNode(fragment)
+      if (last) {
+        range.setStartAfter(last)
+        range.collapse(true)
+        this.select(range)
+      }
+    })
+  }
+
+  private insertTable(range: Range): void {
+    const table = document.createElement('table')
+    const head = table.createTHead()
+    const body = table.createTBody()
+    for (let row = 0; row < 3; row++) {
+      const tr = (row ? body : head).insertRow()
+      for (let col = 0; col < 3; col++) {
+        const cell = document.createElement(row ? 'td' : 'th')
+        cell.append(document.createElement('br'))
+        tr.append(cell)
+      }
+    }
+    const block = closest(range.startContainer, blockSelector, this.root)
+    let top = block
+    while (top?.parentElement && top.parentElement !== this.root) top = top.parentElement
+    if (top) top.after(table)
+    else this.root.append(table)
+    table.after(this.emptyParagraph())
+    this.caret(table.querySelector('th')!)
+  }
+
+  private editTable(range: Range, action: EditorAction): void {
+    const cell = closest(range.startContainer, 'td,th', this.root)
+    const row = cell?.closest('tr')
+    const table = row?.closest('table')
+    if (!cell || !row || !table) return
+    const index = [...row.cells].indexOf(cell as HTMLTableCellElement)
+    if (action === 'delete-table') {
+      const paragraph = this.emptyParagraph()
+      table.replaceWith(paragraph)
+      this.caret(paragraph)
+    } else if (action === 'add-row') {
+      const newRow = document.createElement('tr')
+      for (let i = 0; i < row.cells.length; i++) {
+        const newCell = document.createElement('td')
+        newCell.append(document.createElement('br'))
+        newRow.append(newCell)
+      }
+      if (row.parentElement?.localName === 'thead') {
+        const body = table.tBodies[0] ?? table.createTBody()
+        body.prepend(newRow)
+      } else row.after(newRow)
+      this.caret(newRow.cells[Math.max(0, index)])
+    } else if (action === 'delete-row' && row.parentElement?.localName === 'tbody') {
+      const next = row.nextElementSibling ?? row.previousElementSibling ?? table.tHead?.rows[0]
+      row.remove()
+      if (next instanceof HTMLTableRowElement) this.caret(next.cells[Math.min(index, next.cells.length - 1)])
+    } else if (action === 'add-column' || action === 'delete-column') {
+      for (const tableRow of table.rows) {
+        if (action === 'add-column') {
+          const newCell = document.createElement(tableRow.parentElement?.localName === 'thead' ? 'th' : 'td')
+          newCell.append(document.createElement('br'))
+          tableRow.cells[index]?.after(newCell)
+        } else if (tableRow.cells.length > 1) tableRow.cells[index]?.remove()
+      }
+      this.caret(row.cells[Math.min(index, row.cells.length - 1)])
+    }
+  }
+
+  private nextCell(backwards: boolean): boolean {
+    const cell = closest(this.currentRange()?.startContainer ?? null, 'td,th', this.root)
+    const table = cell?.closest('table')
+    if (!cell || !table) return false
+    const cells = [...table.querySelectorAll<HTMLElement>('th,td')]
+    const next = cells[cells.indexOf(cell) + (backwards ? -1 : 1)]
+    if (next) this.caret(next)
+    return !!next
+  }
+}

@@ -1,0 +1,241 @@
+import { EditorEngine, type EditorAction } from './editor'
+import { LinkDialog } from './dialogs/link-dialog'
+import { ImageDialog, type ImageSelector } from './dialogs/image-dialog'
+import styles from './style.css?inline'
+
+export type { ImageSelector } from './dialogs/image-dialog'
+export type SubmitDetail = { markdown: string }
+export type ImageErrorDetail = { error: Error }
+
+const controls: { action: EditorAction; label: string; toggle?: boolean }[] = [
+  { action: 'bold', label: 'Bold', toggle: true },
+  { action: 'italic', label: 'Italic', toggle: true },
+  { action: 'strike', label: 'Strikethrough', toggle: true },
+  { action: 'inline-code', label: 'Inline code', toggle: true },
+  { action: 'h1', label: 'Heading 1', toggle: true },
+  { action: 'h2', label: 'Heading 2', toggle: true },
+  { action: 'h3', label: 'Heading 3', toggle: true },
+  { action: 'bullet-list', label: 'Bulleted list', toggle: true },
+  { action: 'ordered-list', label: 'Numbered list', toggle: true },
+  { action: 'quote', label: 'Blockquote', toggle: true },
+  { action: 'code-block', label: 'Code block', toggle: true },
+  { action: 'table', label: 'Insert table' },
+  { action: 'add-row', label: 'Add table row' },
+  { action: 'delete-row', label: 'Delete table row' },
+  { action: 'add-column', label: 'Add table column' },
+  { action: 'delete-column', label: 'Delete table column' },
+  { action: 'delete-table', label: 'Delete table' },
+]
+
+const icons: Record<string, string> = {
+  bold: '<path d="M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z"/>',
+  italic: '<path d="M10 4h8M6 20h8M14 4l-4 16"/>',
+  strike: '<path d="M5 12h14M16 7c-.8-2-2.4-3-4.5-3-2.5 0-4 1.3-4 3.2 0 1.3.8 2.2 2.4 2.8M8 17c.7 2 2.4 3 4.7 3 2.3 0 3.8-1.2 3.8-3 0-1.2-.8-2-2.3-2.6"/>',
+  'inline-code': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
+  h1: '<path d="M4 5v14M13 5v14M4 12h9m4-4 2-2v13m-2 0h4"/>',
+  h2: '<path d="M3 5v14M12 5v14M3 12h9m4-3c0-2 4-2 4 0 0 1-1 2-4 5v1h4"/>',
+  h3: '<path d="M3 5v14M12 5v14M3 12h9m4-4h4l-2 3c3 0 3 4-2 4"/>',
+  'bullet-list': '<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1" stroke-width="2.5"/>',
+  'ordered-list': '<path d="M10 6h10M10 12h10M10 18h10M3 5l1-1v4m-1 0h2M3 11c0-1 2-1 2 0s-2 2-2 3h2m-2 2h2l-1 1c2 0 2 2-1 2"/>',
+  quote: '<path d="M5 10c0-3 1-5 4-6M5 10h5v7H4v-7zm10 0c0-3 1-5 4-6m-4 6h5v7h-6v-7z"/>',
+  'code-block': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>',
+  'add-row': '<path d="M3 5h18M3 10h18M3 15h11M3 20h11m4-5v6m-3-3h6"/>',
+  'delete-row': '<path d="M3 5h18M3 10h18M3 15h11M3 20h11m2-2h6"/>',
+  'add-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-2 1v6m-3-3h6"/>',
+  'delete-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-4 4h6"/>',
+  'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
+  link: '<path d="M10 14 14 10m-5.5 7H7a4 4 0 0 1 0-8h3m4 6h3a4 4 0 0 0 0-8h-1.5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',
+  undo: '<path d="M9 8 5 12l4 4M5 12h8c4 0 6 2 6 5"/>',
+  redo: '<path d="m15 8 4 4-4 4m4-4h-8c-4 0-6 2-6 5"/>',
+}
+
+function icon(name: string): string {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${icons[name]}</svg>`
+}
+
+export class JigsawMdElement extends HTMLElement {
+  private readonly editorNode: HTMLElement
+  private readonly toolbar: HTMLElement
+  private readonly status: HTMLElement
+  private readonly linkDialog: LinkDialog
+  private readonly imageDialog: ImageDialog
+  private engine: EditorEngine | null = null
+  private listeners: AbortController | null = null
+  private pendingValue = ''
+  private imageSelector: ImageSelector | null = null
+  private generation = 0
+
+  constructor() {
+    super()
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
+      <style>${styles}</style>
+      <div class="shell">
+        <div class="toolbar" part="toolbar" role="group" aria-label="Formatting toolbar">
+          ${controls.map(({ action, label, toggle }) =>
+            `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+          <button type="button" data-action="link" aria-label="Edit link" title="Edit link">${icon('link')}</button>
+          <button type="button" data-action="image" aria-label="Insert image" title="Insert image">${icon('image')}</button>
+          <button type="button" data-action="undo" aria-label="Undo" title="Undo">${icon('undo')}</button>
+          <button type="button" data-action="redo" aria-label="Redo" title="Redo">${icon('redo')}</button>
+          <button type="button" class="submit" data-action="submit" title="Save">Save</button>
+        </div>
+        <div class="editor" part="editor" contenteditable="true" role="textbox"
+          aria-label="Markdown editor" aria-multiline="true" spellcheck="true"></div>
+        <p class="status" part="status" role="alert"></p>
+      </div>`
+    this.editorNode = shadow.querySelector('.editor')!
+    this.toolbar = shadow.querySelector('.toolbar')!
+    this.status = shadow.querySelector('.status')!
+    this.linkDialog = new LinkDialog(() => this.engine)
+    this.imageDialog = new ImageDialog({
+      getEngine: () => this.engine,
+      getSelector: () => this.imageSelector,
+      getGeneration: () => this.generation,
+      clearError: () => { this.status.textContent = '' },
+      onStateChange: () => this.updateControls(),
+      onError: (error) => {
+        this.status.textContent = error.message
+        this.dispatchEvent(new CustomEvent<ImageErrorDetail>('image-error', {
+          bubbles: true, composed: true, detail: { error },
+        }))
+      },
+    })
+    shadow.append(this.linkDialog.element, this.imageDialog.element)
+  }
+
+  connectedCallback(): void {
+    if (this.engine) return
+    this.upgradeProperty('value')
+    this.upgradeProperty('selectImage')
+    this.listeners = new AbortController()
+    const signal = this.listeners.signal
+    this.engine = new EditorEngine(this.editorNode, () => {
+      this.pendingValue = this.getMarkdown()
+      this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    }, () => this.updateControls())
+    this.engine.setMarkdown(this.pendingValue)
+    this.linkDialog.connect(signal)
+    this.imageDialog.connect(signal)
+    this.toolbar.addEventListener('pointerdown', (event) => {
+      if ((event.target as Element).closest('button')) event.preventDefault()
+    }, { signal })
+    this.toolbar.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
+      if (!button || button.disabled) return
+      const action = button.dataset.action!
+      if (action === 'undo') this.engine?.undo()
+      else if (action === 'redo') this.engine?.redo()
+      else if (action === 'link') this.linkDialog.open()
+      else if (action === 'image') this.imageDialog.open()
+      else if (action === 'submit') this.submit()
+      else this.engine?.action(action as EditorAction)
+      this.updateControls()
+    }, { signal })
+    this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
+    this.shadowRoot!.addEventListener('keydown', (event) => {
+      const keyEvent = event as KeyboardEvent
+      if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
+          !this.linkDialog.element.open && !this.imageDialog.element.open) {
+        keyEvent.preventDefault()
+        this.submit()
+      }
+    }, { signal })
+    this.updateControls()
+  }
+
+  disconnectedCallback(): void {
+    if (!this.engine) return
+    this.pendingValue = this.engine.getMarkdown()
+    this.generation++
+    this.linkDialog.close()
+    this.imageDialog.close()
+    this.listeners?.abort()
+    this.listeners = null
+    this.engine.destroy()
+    this.engine = null
+  }
+
+  private upgradeProperty(name: 'value' | 'selectImage'): void {
+    if (!Object.prototype.hasOwnProperty.call(this, name)) return
+    if (name === 'value') {
+      const value = this.value
+      Reflect.deleteProperty(this, name)
+      this.value = value
+    } else {
+      const callback = this.selectImage
+      Reflect.deleteProperty(this, name)
+      this.selectImage = callback
+    }
+  }
+
+  get value(): string { return this.getMarkdown() }
+
+  set value(markdown: string) {
+    if (typeof markdown !== 'string') throw new TypeError('JigsawMD value must be a string.')
+    if (markdown === this.getMarkdown()) return
+    this.pendingValue = markdown
+    this.generation++
+    this.engine?.setMarkdown(markdown)
+    this.updateControls()
+  }
+
+  get selectImage(): ImageSelector | null { return this.imageSelector }
+
+  set selectImage(callback: ImageSelector | null) {
+    if (callback !== null && typeof callback !== 'function') throw new TypeError('selectImage must be a function or null.')
+    this.imageSelector = callback
+    this.updateControls()
+  }
+
+  getMarkdown(): string { return this.engine?.getMarkdown() ?? this.pendingValue }
+
+  private updateControls(): void {
+    if (!this.engine) return
+    for (const button of this.toolbar.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
+      const action = button.dataset.action!
+      if (button.hasAttribute('aria-pressed')) {
+        button.setAttribute('aria-pressed', String(this.engine.isActive(action as EditorAction)))
+      }
+      if (action === 'undo') button.disabled = !this.engine.canUndo
+      else if (action === 'redo') button.disabled = !this.engine.canRedo
+      else if (action === 'image') button.disabled = (!this.imageSelector && !this.engine.selectedImage()) || this.imageDialog.pending
+      else if (action === 'delete-row') button.disabled = !this.engine.canDeleteRow()
+      else if (action === 'delete-column') button.disabled = !this.engine.canDeleteColumn()
+      else if (['add-row', 'add-column', 'delete-table'].includes(action)) {
+        button.disabled = !this.engine.inTable()
+      } else if (['h1', 'h2', 'h3', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
+        button.disabled = this.engine.inTable()
+      }
+    }
+    this.imageDialog.updateControls()
+  }
+
+  private submit(): void {
+    this.dispatchEvent(new CustomEvent<SubmitDetail>('submit', {
+      bubbles: true, composed: true, detail: { markdown: this.getMarkdown() },
+    }))
+  }
+}
+
+export interface JigsawMdElement {
+  addEventListener(type: 'submit', listener: (event: CustomEvent<SubmitDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener(type: 'image-error', listener: (event: CustomEvent<ImageErrorDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener<K extends keyof HTMLElementEventMap>(
+    type: K,
+    listener: (this: HTMLElement, event: HTMLElementEventMap[K]) => void,
+    options?: boolean | AddEventListenerOptions,
+  ): void
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'jigsaw-md': JigsawMdElement
+  }
+}
+
+if (!customElements.get('jigsaw-md')) customElements.define('jigsaw-md', JigsawMdElement)
