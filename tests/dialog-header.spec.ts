@@ -26,10 +26,18 @@ test('all dialogs have named semantic titles and themed header dividers', async 
       await expect(heading).toHaveCSS('margin-bottom', '0px')
       const layout = await header.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
-        const title = element.querySelector('h3')!.getBoundingClientRect()
+        const heading = element.querySelector('h3')!
+        const title = heading.getBoundingClientRect()
         const close = element.querySelector('button')!.getBoundingClientRect()
-        return { titleLeft: title.left, titleRight: title.right, closeLeft: close.left, closeRight: close.right, left: bounds.left, right: bounds.right }
+        return {
+          titleLeft: title.left, titleRight: title.right, closeLeft: close.left, closeRight: close.right,
+          left: bounds.left, right: bounds.right, titleCenter: (title.top + title.bottom) / 2,
+          closeCenter: (close.top + close.bottom) / 2,
+          fontRatio: parseFloat(getComputedStyle(heading).fontSize) / parseFloat(getComputedStyle(element).fontSize),
+        }
       })
+      expect(layout.fontRatio).toBeCloseTo(1.17, 2)
+      expect(layout.titleCenter).toBeCloseTo(layout.closeCenter, 0)
       expect(layout.titleLeft).toBeGreaterThanOrEqual(layout.left)
       expect(layout.titleRight).toBeLessThanOrEqual(layout.closeLeft)
       expect(layout.closeRight).toBeLessThanOrEqual(layout.right)
