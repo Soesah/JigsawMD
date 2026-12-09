@@ -13,9 +13,9 @@ export class AboutDialog {
     this.element.innerHTML = `
       <div class="about-content">
         <div class="dialog-header">
-          <img src="${logo}" alt="Front Crafter" width="56" height="56">${closeButton()}
+          <h3 id="about-title">About JigsawMD</h3>${closeButton()}
         </div>
-        <strong id="about-title">About JigsawMD</strong>
+        <img src="${logo}" alt="Front Crafter" width="56" height="56">
         <p>Created by Front Crafter · Carl Giesberts</p>
         <p>Version <span class="version"></span></p>
         <a href="https://github.com/Soesah/JigsawMD" target="_blank" rel="noopener noreferrer">JigsawMD on GitHub</a>

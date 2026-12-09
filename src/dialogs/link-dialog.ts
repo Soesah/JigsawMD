@@ -33,7 +33,7 @@ export class LinkDialog {
     this.element.setAttribute('aria-labelledby', 'link-title')
     this.element.innerHTML = `
       <form>
-        <div class="dialog-header"><strong id="link-title">Edit link</strong>${closeButton()}</div>
+        <div class="dialog-header"><h3 id="link-title">Edit link</h3>${closeButton()}</div>
         <div class="link-tabs" role="tablist" aria-label="Link source" hidden>
           <button type="button" id="link-standard-tab" role="tab" aria-selected="true"
             aria-controls="link-standard-panel">Standard</button>

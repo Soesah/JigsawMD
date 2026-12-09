@@ -13,7 +13,7 @@ export class SettingsDialog {
     this.element.setAttribute('aria-labelledby', 'settings-title')
     this.element.innerHTML = `
       <form>
-        <div class="dialog-header"><strong id="settings-title">Settings</strong>${closeButton()}</div>
+        <div class="dialog-header"><h3 id="settings-title">Settings</h3>${closeButton()}</div>
         <label for="settings-theme">Appearance</label>
         <select id="settings-theme">
           <option value="system">System</option>

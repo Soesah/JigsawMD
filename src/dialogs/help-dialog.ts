@@ -56,12 +56,12 @@ export class HelpDialog {
     this.element.setAttribute('aria-labelledby', 'help-title')
     this.element.innerHTML = `
       <div class="help-content">
-        <div class="dialog-header"><strong id="help-title">Markdown help</strong>${closeButton()}</div>
+        <div class="dialog-header"><h3 id="help-title">Markdown help</h3>${closeButton()}</div>
         <div class="help-body" role="region" aria-label="Markdown guide" tabindex="0">
           <p>Place the caret or select text, then choose a toolbar action. Disabled actions are unavailable in the current context or configuration.</p>
           ${groups.map((group) => `
             <section class="help-section">
-              <h2>${group.title}</h2>
+              <h4>${group.title}</h4>
               <dl>${group.items.map((item) => `
                 <div class="help-entry">
                   <dt><span class="help-button${item.name === 'submit' ? ' help-save' : ''}"

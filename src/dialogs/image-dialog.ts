@@ -50,7 +50,7 @@ export class ImageDialog {
     this.element.setAttribute('aria-labelledby', 'image-title')
     this.element.innerHTML = `
       <form>
-        <div class="dialog-header"><strong id="image-title">Edit image</strong>${closeButton()}</div>
+        <div class="dialog-header"><h3 id="image-title">Edit image</h3>${closeButton()}</div>
         <div class="image-tabs" role="tablist" aria-label="Image source" hidden>
           <button type="button" id="image-standard-tab" role="tab" aria-selected="true"
             aria-controls="image-standard-panel">Standard</button>
