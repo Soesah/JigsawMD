@@ -1,3 +1,5 @@
+import { closeButton } from './close-button'
+
 export type Theme = 'system' | 'light' | 'dark'
 export type SettingsChangeDetail = { theme: Theme; spellcheck: boolean }
 
@@ -11,7 +13,7 @@ export class SettingsDialog {
     this.element.setAttribute('aria-labelledby', 'settings-title')
     this.element.innerHTML = `
       <form>
-        <strong id="settings-title">Settings</strong>
+        <div class="dialog-header"><strong id="settings-title">Settings</strong>${closeButton()}</div>
         <label for="settings-theme">Appearance</label>
         <select id="settings-theme">
           <option value="system">System</option>
@@ -19,7 +21,6 @@ export class SettingsDialog {
           <option value="dark">Dark</option>
         </select>
         <label class="checkbox-label"><input id="settings-spellcheck" type="checkbox"> Enable spellcheck</label>
-        <div class="buttons"><button type="button" data-close>Close</button></div>
       </form>`
     this.theme = this.element.querySelector('#settings-theme')!
     this.spellcheck = this.element.querySelector('#settings-spellcheck')!

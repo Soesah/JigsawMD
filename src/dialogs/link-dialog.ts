@@ -1,4 +1,5 @@
 import type { EditorEngine } from '../editor'
+import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
 
 export type CustomLink = { text: string; url: string }
@@ -32,7 +33,7 @@ export class LinkDialog {
     this.element.setAttribute('aria-labelledby', 'link-title')
     this.element.innerHTML = `
       <form>
-        <strong id="link-title">Edit link</strong>
+        <div class="dialog-header"><strong id="link-title">Edit link</strong>${closeButton()}</div>
         <div class="link-tabs" role="tablist" aria-label="Link source" hidden>
           <button type="button" id="link-standard-tab" role="tab" aria-selected="true"
             aria-controls="link-standard-panel">Standard</button>
@@ -56,7 +57,6 @@ export class LinkDialog {
         <div class="buttons">
           <button type="submit">Apply link</button>
           <button type="button" data-dialog="remove">Remove link</button>
-          <button type="button" data-dialog="cancel">Cancel</button>
         </div>
       </form>`
     this.url = this.element.querySelector('#link-url')!
@@ -82,7 +82,7 @@ export class LinkDialog {
         this.error.textContent = error instanceof Error ? error.message : 'Unable to insert the link.'
       }
     }, { signal })
-    this.element.querySelector('[data-dialog="cancel"]')!.addEventListener('click', () => this.close(), { signal })
+    this.element.querySelector('[data-close]')!.addEventListener('click', () => this.close(), { signal })
     this.remove.addEventListener('click', () => {
       this.getEngine()?.removeLink()
       this.close()

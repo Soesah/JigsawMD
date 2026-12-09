@@ -1,5 +1,6 @@
 import logo from '../front-crafter.svg?inline'
 import packageJson from '../../package.json?raw'
+import { closeButton } from './close-button'
 
 const { version }: { version: string } = JSON.parse(packageJson)
 
@@ -11,12 +12,13 @@ export class AboutDialog {
     this.element.setAttribute('aria-labelledby', 'about-title')
     this.element.innerHTML = `
       <div class="about-content">
-        <img src="${logo}" alt="Front Crafter" width="56" height="56">
+        <div class="dialog-header">
+          <img src="${logo}" alt="Front Crafter" width="56" height="56">${closeButton()}
+        </div>
         <strong id="about-title">About JigsawMD</strong>
         <p>Created by Front Crafter · Carl Giesberts</p>
         <p>Version <span class="version"></span></p>
         <a href="https://github.com/Soesah/JigsawMD" target="_blank" rel="noopener noreferrer">JigsawMD on GitHub</a>
-        <div class="buttons"><button type="button" data-close>Close</button></div>
       </div>`
     this.element.querySelector('.version')!.textContent = version
   }

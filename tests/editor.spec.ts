@@ -265,7 +265,7 @@ test('reports provider failures and malformed results instead of showing an empt
   await page.evaluate(() => window.failLinkAvailability(new Error('Availability failed')))
   await expect(page.locator('#link-dialog .error')).toHaveText('Availability failed')
   await expect(page.getByRole('tablist')).toBeHidden()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificLinks(page)
   await page.evaluate(() => window.linkRequests[0].reject(new Error('Search failed')))
   await expect(page.locator('#link-dialog .error')).toHaveText('Search failed')
@@ -290,7 +290,7 @@ test('ignores stale search results and errors, including across dialog sessions'
   await expect(page.getByRole('button', { name: 'Current (/current)', exact: true })).toBeVisible()
   await expect(page.locator('#link-dialog .error')).toBeEmpty()
   await page.getByLabel('Search specific links').fill('old session')
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
   await expect(page.locator('#link-dialog')).toBeHidden()
   await openSpecificLinks(page)
   await page.evaluate(() => {
@@ -328,7 +328,7 @@ test('operates link tabs and results with the keyboard', async ({ page }) => {
 test('ignores late availability and closes link lookups when the host replaces the document', async ({ page }) => {
   await installLinkProvider(page)
   await page.getByRole('button', { name: 'Edit link' }).click()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await page.evaluate(() => window.linkAvailability(true))
   await expect(page.locator('#link-dialog')).toBeHidden()
   await openSpecificLinks(page)
@@ -546,7 +546,7 @@ test('discovers specific images asynchronously and announces loading and empty r
   await page.evaluate(() => window.imageAvailability(false))
   await expect(page.getByRole('tablist')).toBeHidden()
   await expect(page.getByLabel('Alt text')).toHaveValue('Still editable')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificImages(page)
   await expect(page.getByRole('status')).toHaveText('Searching images...')
   await page.evaluate(() => window.imageRequests[0].resolve([]))
@@ -610,7 +610,7 @@ test('reports image availability and search failures, validates results, and sup
   await page.evaluate(() => window.failImageAvailability(new Error('Image availability failed')))
   await expect(page.locator('#image-dialog .error')).toHaveText('Image availability failed')
   await expect(page.getByRole('tablist')).toBeHidden()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificImages(page)
   await page.evaluate(() => window.imageRequests[0].reject(new Error('Image search failed')))
   await expect(page.locator('#image-dialog .error')).toHaveText('Image search failed')
@@ -672,7 +672,7 @@ test('ignores stale image results and failures, including across cancelled dialo
   await expect(page.getByRole('button', { name: 'Current (/current.png)', exact: true })).toBeVisible()
   await expect(page.locator('#image-dialog .error')).toBeEmpty()
   await page.getByLabel('Search specific images').fill('old session')
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
   await expect(page.locator('#image-dialog')).toBeHidden()
   await openSpecificImages(page)
   await page.evaluate(() => {
@@ -714,7 +714,7 @@ test('protects image lookup across late availability, document replacement, and 
   await installImageProvider(page)
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.evaluate(() => { window.oldImageAvailability = window.imageAvailability })
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.evaluate(() => window.oldImageAvailability(true))
   await expect(page.getByRole('tablist')).toBeHidden()
@@ -725,7 +725,7 @@ test('protects image lookup across late availability, document replacement, and 
   await expect(page.locator('#image-dialog .error')).toHaveText('The document changed before the image was ready.')
   await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
   expect(await markdown(page)).toBe('Replacement')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificImages(page)
   await page.locator('jigsaw-md').evaluate((element) => {
     element.remove()
@@ -833,7 +833,7 @@ test('handles image cancellation and rejects stale uploads', async ({ page }) =>
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
-  await page.locator('#image-dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.locator('#image-dialog').getByRole('button', { name: 'Close dialog' }).click()
   expect(await markdown(page)).toBe('initial')
   await page.locator('jigsaw-md').evaluate((element) => {
     const editor = element as JigsawMdElement
@@ -859,7 +859,7 @@ test('cancelling an image dialog does not interfere with a later selection', asy
   await page.getByRole('textbox', { name: 'Markdown editor' }).click()
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
   await expect(page.locator('#image-dialog')).not.toBeVisible()
 
   await page.getByRole('button', { name: 'Insert image' }).click()
@@ -884,7 +884,7 @@ test('link dialog validation and handlers survive reconnection', async ({ page }
   await page.getByRole('button', { name: 'Apply link' }).click()
   await expect(page.locator('#link-dialog .error')).toContainText('valid')
   expect(await markdown(page)).toBe('link text')
-  await page.locator('#link-dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.locator('#link-dialog').getByRole('button', { name: 'Close dialog' }).click()
 
   await page.locator('jigsaw-md').evaluate((element) => {
     element.remove()
@@ -1029,7 +1029,7 @@ test('navigates the logo menu and restores focus from Settings and About', async
   await expect(about).toContainText('Created by Front Crafter · Carl Giesberts')
   await expect(about).toContainText(`Version ${version}`)
   await expect(about.getByRole('link', { name: 'JigsawMD on GitHub' })).toHaveAttribute('href', 'https://github.com/Soesah/JigsawMD')
-  await expect(about.getByRole('button', { name: 'Close' })).toBeFocused()
+  await expect(about.getByRole('button', { name: 'Close dialog' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(about).toBeHidden()
   await expect(trigger).toBeFocused()
@@ -1038,9 +1038,72 @@ test('navigates the logo menu and restores focus from Settings and About', async
   await page.keyboard.press('Enter')
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.getByLabel('Appearance')).toBeFocused()
-  await settings.getByRole('button', { name: 'Close' }).click()
+  await settings.getByRole('button', { name: 'Close dialog' }).click()
   await expect(trigger).toBeFocused()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('closes every dialog with an accessible non-submitting X in both themes', async ({ page }) => {
+  await setValue(page, 'Unchanged')
+  await page.locator('jigsaw-md').evaluate((element) => {
+    ;(element as JigsawMdElement).selectImage = () => '/image.png'
+  })
+  for (const theme of ['light', 'dark'] as const) {
+    await page.locator('jigsaw-md').evaluate((element, value) => {
+      ;(element as JigsawMdElement).theme = value
+    }, theme)
+    for (const name of ['Edit link', 'Edit image', 'Settings', 'About JigsawMD']) {
+      const trigger = name === 'Edit link' ? 'Edit link' : name === 'Edit image' ? 'Insert image' : 'JigsawMD menu'
+      await page.getByRole('textbox', { name: 'Markdown editor' }).focus()
+      await page.getByRole('button', { name: trigger, exact: true }).click()
+      if (name === 'Settings' || name === 'About JigsawMD') {
+        await page.getByRole('menuitem', { name: name === 'Settings' ? 'Settings' : 'About' }).click()
+      }
+      const dialog = page.getByRole('dialog', { name })
+      const close = dialog.getByRole('button', { name: 'Close dialog' })
+      await expect(close).toHaveAttribute('type', 'button')
+      await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+      await expect(dialog.getByRole('button', { name: /^(Cancel|Close)$/ })).toHaveCount(0)
+      const position = await close.evaluate((button) => {
+        const bounds = button.getBoundingClientRect()
+        const dialogBounds = button.closest('dialog')!.getBoundingClientRect()
+        return { top: bounds.top - dialogBounds.top, right: dialogBounds.right - bounds.right }
+      })
+      expect(position.top).toBeGreaterThanOrEqual(20)
+      expect(position.top).toBeLessThanOrEqual(22)
+      expect(position.right).toBeGreaterThanOrEqual(20)
+      expect(position.right).toBeLessThanOrEqual(22)
+      await close.hover()
+      await expect(close).toHaveCSS('background-color', theme === 'light' ? 'rgb(230, 235, 240)' : 'rgb(48, 54, 61)')
+      if (name === 'Edit link') {
+        await page.getByLabel('Link text').fill('Changed')
+        await page.getByLabel('Link URL').fill('/changed')
+      } else if (name === 'Edit image') {
+        await page.getByRole('button', { name: 'Choose or upload image' }).click()
+        await page.getByLabel('Alt text').fill('Changed')
+        await expect(page.getByRole('button', { name: 'Apply image' })).toBeEnabled()
+      }
+      await close.focus()
+      await page.keyboard.press('Tab')
+      await close.focus()
+      await expect(close).toBeFocused()
+      await expect(close).toHaveCSS('outline-style', 'solid')
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeHidden()
+      if (name === 'Edit link' || name === 'Edit image') {
+        await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toBeFocused()
+      } else {
+        await expect(page.getByRole('button', { name: trigger, exact: true })).toBeFocused()
+      }
+      expect(await markdown(page)).toBe('Unchanged')
+      await page.getByRole('button', { name: trigger, exact: true }).click()
+      if (name === 'Settings' || name === 'About JigsawMD') {
+        await page.getByRole('menuitem', { name: name === 'Settings' ? 'Settings' : 'About' }).click()
+      }
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+    }
+  }
 })
 
 test('keeps logo and table menus exclusive and closes them on outside interaction or reconnect', async ({ page }) => {
@@ -1085,17 +1148,17 @@ test('applies system, dark and light appearance to the editor, menus, and dialog
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(host).toHaveAttribute('data-color-scheme', 'light')
   await appearance.selectOption('dark')
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close dialog' }).click()
   await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveCSS('color', 'rgb(230, 237, 243)')
   await page.getByRole('button', { name: 'Table', exact: true }).click()
   await expect(page.getByRole('menu', { name: 'Table' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
   await page.getByRole('button', { name: 'Edit link' }).click()
   await expect(page.getByRole('dialog', { name: 'Edit link' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
   await expect(page.getByLabel('Link URL')).toHaveCSS('background-color', 'rgb(13, 17, 23)')
-  await page.getByRole('dialog', { name: 'Edit link' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('dialog', { name: 'Edit link' }).getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'Insert image' }).click()
   await expect(page.getByRole('dialog', { name: 'Edit image' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')
-  await page.getByRole('dialog', { name: 'Edit image' }).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('dialog', { name: 'Edit image' }).getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'JigsawMD menu' }).click()
   await page.getByRole('menuitem', { name: 'About' }).click()
   await expect(page.getByRole('dialog', { name: 'About JigsawMD' })).toHaveCSS('background-color', 'rgb(13, 17, 23)')

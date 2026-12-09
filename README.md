@@ -2,7 +2,7 @@
 
 JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It has one rich-text editing surface, a formatting toolbar, Markdown typing shortcuts, and undo/redo. The editing engine is implemented with browser APIs; Markdown libraries handle parsing and serialization.
 
-The toolbar starts with the Front Crafter logo button, which opens Settings and About. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows.
+The toolbar starts with the Front Crafter logo button, which opens Settings and About. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
 
 ## Setup
 

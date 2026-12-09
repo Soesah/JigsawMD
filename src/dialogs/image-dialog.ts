@@ -1,5 +1,6 @@
 import type { EditorEngine } from '../editor'
 import { safeUrl } from '../markdown'
+import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
 
 export type ImageSelector = () => string | null | Promise<string | null>
@@ -47,7 +48,7 @@ export class ImageDialog {
     this.element.setAttribute('aria-labelledby', 'image-title')
     this.element.innerHTML = `
       <form>
-        <strong id="image-title">Edit image</strong>
+        <div class="dialog-header"><strong id="image-title">Edit image</strong>${closeButton()}</div>
         <div class="image-tabs" role="tablist" aria-label="Image source" hidden>
           <button type="button" id="image-standard-tab" role="tab" aria-selected="true"
             aria-controls="image-standard-panel">Standard</button>
@@ -71,7 +72,6 @@ export class ImageDialog {
         <p class="error" role="alert"></p>
         <div class="buttons">
           <button type="submit" data-image="apply">Apply image</button>
-          <button type="button" data-image="cancel">Cancel</button>
         </div>
       </form>`
     this.url = this.element.querySelector('#image-url')!
@@ -93,7 +93,7 @@ export class ImageDialog {
 
   connect(signal: AbortSignal): void {
     this.choose.addEventListener('click', () => { void this.chooseImage() }, { signal })
-    this.element.querySelector('[data-image="cancel"]')!.addEventListener('click', () => this.close(), { signal })
+    this.element.querySelector('[data-close]')!.addEventListener('click', () => this.close(), { signal })
     this.element.addEventListener('cancel', (event) => {
       event.preventDefault()
       this.close()

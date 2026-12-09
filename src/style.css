@@ -117,6 +117,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 dialog { max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--border); border-radius: 8px; padding: 20px; color: var(--foreground); background: var(--background); }
 dialog::backdrop { background: #0007; }
 dialog form { display: grid; gap: 10px; }
+dialog .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+dialog .dialog-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; padding: 6px; }
+dialog .dialog-close svg { display: block; width: 18px; height: 18px; }
 dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--foreground); background: var(--background); }
 dialog .checkbox-label { display: flex; gap: 8px; align-items: center; }
 dialog .about-content { display: grid; gap: 10px; }
