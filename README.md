@@ -49,8 +49,41 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
 | `image-error` | Bubbling, composed `CustomEvent` with `{ error }` in `detail`, emitted when image selection, upload, or insertion fails. The error is also shown in the component. |
+| `link-dialog-open` | Bubbling, composed `CustomEvent<LinkDialogOpenDetail>` emitted each time the link dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific links are available. |
+| `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `SpecificLink[] \| PromiseLike<SpecificLink[]>`, where each link is `{ text: string, url: string }`. |
 
 The host owns storage and submission; JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
+
+### Specific/custom links
+
+The standard manual link dialog works without a provider. Respond with `true` to `link-dialog-open` to show Standard and Specific tabs; no response or `false` leaves only the standard flow. Availability may resolve asynchronously without blocking manual entry.
+
+```ts
+import 'jigsaw-md'
+import type { SpecificLink } from 'jigsaw-md'
+
+const editor = document.querySelector('jigsaw-md')!
+
+editor.addEventListener('link-dialog-open', (event) => {
+  event.detail.respondWith(true) // Or a promise resolving to a boolean.
+})
+
+editor.addEventListener('link-search', (event) => {
+  event.detail.respondWith(findLinks(event.detail.query))
+})
+
+async function findLinks(query: string): Promise<SpecificLink[]> {
+  const response = await fetch(`/api/links?q=${encodeURIComponent(query)}`)
+  if (!response.ok) throw new Error('Unable to search links.')
+  return response.json()
+}
+```
+
+Call `respondWith()` synchronously in the listener, passing a value or a promise for the asynchronous work (do not await before calling it). Only one listener may respond to each request, once; late or duplicate calls throw `InvalidStateError`. The package exports `SpecificLink`, `LinkDialogOpenDetail`, and `LinkSearchDetail`, and provides typed `addEventListener` overloads.
+
+Opening the Specific tab searches with the current query, initially `""`; each search-field edit sends another request. Enter retries the current search. Results from superseded searches or closed dialogs are ignored. Loading and empty states are announced; rejected promises, invalid responses, and missing search providers show an error instead of an empty result. Availability errors leave manual entry usable.
+
+Choosing a result fills the URL and text, but text selected in the editor when the dialog opened takes precedence over the result's text. Both fields remain editable before Apply link, including when updating an existing link. Provider URLs use the same safety validation as manual URLs. Replacing the document or disconnecting the component closes the link dialog and invalidates pending requests.
 
 ## Editing and Markdown
 

@@ -80,3 +80,10 @@ dialog input { width: 100%; padding: 8px; border: 1px solid #8c959f; border-radi
 dialog .buttons { display: flex; gap: 8px; }
 dialog .buttons button { border-color: #b8c2cc; }
 dialog .error { margin: 0; color: #b42318; }
+dialog [hidden] { display: none; }
+.link-tabs { display: flex; gap: 8px; border-bottom: 1px solid #d5dce3; }
+.link-tabs [aria-selected="true"] { border-color: #8dbaff; background: #d7e8ff; }
+#link-specific-panel:not([hidden]) { display: grid; gap: 10px; }
+.link-search-status { margin: 0; }
+.link-results { list-style: none; margin: 0; padding: 0; max-height: 12rem; overflow: auto; }
+.link-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }

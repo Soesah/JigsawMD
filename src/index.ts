@@ -1,9 +1,10 @@
 import { EditorEngine, type EditorAction } from './editor'
-import { LinkDialog } from './dialogs/link-dialog'
+import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
 import { ImageDialog, type ImageSelector } from './dialogs/image-dialog'
 import styles from './style.css?inline'
 
 export type { ImageSelector } from './dialogs/image-dialog'
+export type { SpecificLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 
@@ -227,6 +228,7 @@ export class JigsawMdElement extends HTMLElement {
     if (markdown === this.getMarkdown()) return
     this.pendingValue = markdown
     this.generation++
+    this.linkDialog.close()
     this.engine?.setMarkdown(markdown)
     this.updateControls()
   }
@@ -270,6 +272,8 @@ export class JigsawMdElement extends HTMLElement {
 }
 
 export interface JigsawMdElement {
+  addEventListener(type: 'link-dialog-open', listener: (event: CustomEvent<LinkDialogOpenDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener(type: 'link-search', listener: (event: CustomEvent<LinkSearchDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'submit', listener: (event: CustomEvent<SubmitDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'image-error', listener: (event: CustomEvent<ImageErrorDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener<K extends keyof HTMLElementEventMap>(

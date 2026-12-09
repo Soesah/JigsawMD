@@ -1,5 +1,48 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { JigsawMdElement } from '../src/index'
+import type { JigsawMdElement, SpecificLink } from '../src/index'
+
+declare global {
+  interface Window {
+    linkAvailability: (available: boolean) => void
+    failLinkAvailability: (error: Error) => void
+    linkRequests: {
+      query: string
+      resolve: (links: SpecificLink[]) => void
+      reject: (error: Error) => void
+    }[]
+    linkEvents: { name: string; bubbles: boolean; composed: boolean }[]
+  }
+}
+
+async function installLinkProvider(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const editor = document.querySelector('jigsaw-md')!
+    window.linkRequests = []
+    window.linkEvents = []
+    editor.addEventListener('link-dialog-open', (event) => {
+      event.detail.respondWith(new Promise<boolean>((resolve, reject) => {
+        window.linkAvailability = resolve
+        window.failLinkAvailability = reject
+      }))
+    })
+    editor.addEventListener('link-search', (event) => {
+      event.detail.respondWith(new Promise<SpecificLink[]>((resolve, reject) => {
+        window.linkRequests.push({ query: event.detail.query, resolve, reject })
+      }))
+    })
+    for (const name of ['link-dialog-open', 'link-search']) {
+      document.addEventListener(name, (event) => {
+        window.linkEvents.push({ name, bubbles: event.bubbles, composed: event.composed })
+      })
+    }
+  })
+}
+
+async function openSpecificLinks(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.evaluate(() => window.linkAvailability(true))
+  await page.getByRole('tab', { name: 'Specific', exact: true }).click()
+}
 
 async function setValue(page: Page, value: string): Promise<void> {
   await page.locator('jigsaw-md').first().evaluate((element, markdown) => {
@@ -87,10 +130,180 @@ test('formats a selection, creates links, and supports undo and redo', async ({ 
   await editable.click()
   await page.keyboard.press('ControlOrMeta+A')
   await page.getByRole('button', { name: 'Edit link' }).click()
+  await expect(page.getByRole('tablist')).toBeHidden()
   await page.getByLabel('Link text').fill('Edited label')
   await page.getByLabel('Link URL').fill('https://example.com')
   await page.getByRole('button', { name: 'Apply link' }).click()
   expect(await markdown(page)).toContain('[Edited label](https://example.com)')
+})
+
+test('discovers specific links asynchronously without blocking the standard flow', async ({ page }) => {
+  await installLinkProvider(page)
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await page.getByLabel('Link URL').fill('/manual')
+  await page.evaluate(() => window.linkAvailability(false))
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await expect(page.getByLabel('Link URL')).toHaveValue('/manual')
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toContain('[/manual](/manual)')
+
+  await openSpecificLinks(page)
+  await expect(page.getByRole('status')).toHaveText('Searching links...')
+  await page.evaluate(() => window.linkRequests[0].resolve([]))
+  await expect(page.getByRole('status')).toHaveText('No links found.')
+  expect(await page.evaluate(() => window.linkEvents)).toEqual([
+    { name: 'link-dialog-open', bubbles: true, composed: true },
+    { name: 'link-dialog-open', bubbles: true, composed: true },
+    { name: 'link-search', bubbles: true, composed: true },
+  ])
+})
+
+test('selects specific links and keeps their text and URL editable', async ({ page }) => {
+  await setValue(page, '')
+  await installLinkProvider(page)
+  await openSpecificLinks(page)
+  await page.getByLabel('Search specific links').fill('guide')
+  expect(await page.evaluate(() => window.linkRequests.map(({ query }) => query))).toEqual(['', 'guide'])
+  await page.evaluate(() => window.linkRequests[1].resolve([{ text: 'Guide', url: '/guide' }]))
+  await expect(page.getByRole('status')).toHaveText('1 link found.')
+  await page.getByRole('button', { name: 'Guide (/guide)', exact: true }).click()
+  await expect(page.getByLabel('Link text')).toHaveValue('Guide')
+  await expect(page.getByLabel('Link text')).toBeFocused()
+  await expect(page.getByLabel('Link URL')).toHaveValue('/guide')
+  await page.getByLabel('Link text').fill('My guide')
+  await page.getByLabel('Link URL').fill('/guide/intro')
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toBe('[My guide](/guide/intro)')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect(await markdown(page)).toBe('')
+})
+
+test('selected editor text takes precedence over specific link labels', async ({ page }) => {
+  await setValue(page, 'Selected words')
+  await installLinkProvider(page)
+  await page.getByRole('textbox', { name: 'Markdown editor' }).click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await openSpecificLinks(page)
+  await page.evaluate(() => window.linkRequests[0].resolve([{ text: 'Provider label', url: '/selected' }]))
+  await page.getByRole('button', { name: 'Provider label (/selected)', exact: true }).click()
+  await expect(page.getByLabel('Link text')).toHaveValue('Selected words')
+  await page.getByLabel('Link text').fill('Adjusted words')
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toBe('[Adjusted words](/selected)')
+})
+
+test('updates existing links using specific results and rejects unsafe provider URLs', async ({ page }) => {
+  await setValue(page, '[Old](/old)')
+  await installLinkProvider(page)
+  await page.getByRole('textbox', { name: 'Markdown editor' }).locator('a').click()
+  await openSpecificLinks(page)
+  await page.evaluate(() => window.linkRequests[0].resolve([
+    { text: 'Unsafe', url: 'javascript:alert(1)' },
+    { text: 'New', url: '/new' },
+  ]))
+  await page.getByRole('button', { name: 'Unsafe (javascript:alert(1))', exact: true }).click()
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  await expect(page.locator('#link-dialog .error')).toContainText('valid')
+  expect(await markdown(page)).toBe('[Old](/old)')
+  await page.getByRole('button', { name: 'New (/new)', exact: true }).click()
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toBe('[New](/new)')
+})
+
+test('reports provider failures and malformed results instead of showing an empty success', async ({ page }) => {
+  await installLinkProvider(page)
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.evaluate(() => window.failLinkAvailability(new Error('Availability failed')))
+  await expect(page.locator('#link-dialog .error')).toHaveText('Availability failed')
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openSpecificLinks(page)
+  await page.evaluate(() => window.linkRequests[0].reject(new Error('Search failed')))
+  await expect(page.locator('#link-dialog .error')).toHaveText('Search failed')
+  await expect(page.getByRole('status')).toBeEmpty()
+  await page.getByLabel('Search specific links').fill('retry')
+  await page.evaluate(() => window.linkRequests[1].resolve([{ text: 'Missing URL' }] as SpecificLink[]))
+  await expect(page.locator('#link-dialog .error')).toContainText('text and url strings')
+  await page.getByLabel('Search specific links').press('Enter')
+  await page.evaluate(() => window.linkRequests[2].resolve([]))
+  await expect(page.locator('#link-dialog .error')).toBeEmpty()
+  await expect(page.getByRole('status')).toHaveText('No links found.')
+})
+
+test('ignores stale search results and errors, including across dialog sessions', async ({ page }) => {
+  await installLinkProvider(page)
+  await openSpecificLinks(page)
+  await page.getByLabel('Search specific links').fill('new')
+  await page.evaluate(() => {
+    window.linkRequests[1].resolve([{ text: 'Current', url: '/current' }])
+    window.linkRequests[0].reject(new Error('Stale failure'))
+  })
+  await expect(page.getByRole('button', { name: 'Current (/current)', exact: true })).toBeVisible()
+  await expect(page.locator('#link-dialog .error')).toBeEmpty()
+  await page.getByLabel('Search specific links').fill('old session')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#link-dialog')).toBeHidden()
+  await openSpecificLinks(page)
+  await page.evaluate(() => {
+    window.linkRequests[2].resolve([{ text: 'Stale', url: '/stale' }])
+    window.linkRequests[3].resolve([{ text: 'Fresh', url: '/fresh' }])
+  })
+  await expect(page.getByRole('button', { name: 'Fresh (/fresh)', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stale (/stale)', exact: true })).toHaveCount(0)
+})
+
+test('operates link tabs and results with the keyboard', async ({ page }) => {
+  await installLinkProvider(page)
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.evaluate(() => window.linkAvailability(true))
+  await page.getByRole('tab', { name: 'Standard', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeFocused()
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Search specific links')).toBeFocused()
+  await page.evaluate(() => window.linkRequests[0].resolve([{ text: 'Keyboard', url: '/keys' }]))
+  await expect(page.getByRole('button', { name: 'Keyboard (/keys)', exact: true })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Keyboard (/keys)', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Link text')).toHaveValue('Keyboard')
+  await page.getByRole('tab', { name: 'Specific', exact: true }).focus()
+  await page.keyboard.press('Home')
+  await expect(page.getByRole('tab', { name: 'Standard', exact: true })).toBeFocused()
+  await expect(page.getByLabel('Search specific links')).toBeHidden()
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toContain('[Keyboard](/keys)')
+})
+
+test('ignores late availability and closes link lookups when the host replaces the document', async ({ page }) => {
+  await installLinkProvider(page)
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.evaluate(() => window.linkAvailability(true))
+  await expect(page.locator('#link-dialog')).toBeHidden()
+  await openSpecificLinks(page)
+  await setValue(page, 'Replacement')
+  await page.evaluate(() => window.linkRequests[0].resolve([{ text: 'Old', url: '/old' }]))
+  await expect(page.locator('#link-dialog')).toBeHidden()
+  expect(await markdown(page)).toBe('Replacement')
+})
+
+test('reports a missing search provider while keeping manual link entry available', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector('jigsaw-md')!.addEventListener('link-dialog-open', (event) => {
+      event.detail.respondWith(true)
+    })
+  })
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await page.getByRole('tab', { name: 'Specific', exact: true }).click()
+  await expect(page.locator('#link-dialog .error')).toHaveText('No specific link search provider responded.')
+  await page.getByRole('tab', { name: 'Standard', exact: true }).click()
+  await page.getByLabel('Link text').fill('Manual')
+  await page.getByLabel('Link URL').fill('/manual')
+  await page.getByRole('button', { name: 'Apply link' }).click()
+  expect(await markdown(page)).toContain('[Manual](/manual)')
 })
 
 test('emits submit with current Markdown from button and keyboard', async ({ page }) => {
