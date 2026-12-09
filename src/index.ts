@@ -17,13 +17,17 @@ const controls: { action: EditorAction; label: string; toggle?: boolean }[] = [
   { action: 'italic', label: 'Italic', toggle: true },
   { action: 'strike', label: 'Strikethrough', toggle: true },
   { action: 'inline-code', label: 'Inline code', toggle: true },
-  { action: 'h1', label: 'Heading 1', toggle: true },
-  { action: 'h2', label: 'Heading 2', toggle: true },
-  { action: 'h3', label: 'Heading 3', toggle: true },
   { action: 'bullet-list', label: 'Bulleted list', toggle: true },
   { action: 'ordered-list', label: 'Numbered list', toggle: true },
   { action: 'quote', label: 'Blockquote', toggle: true },
   { action: 'code-block', label: 'Code block', toggle: true },
+]
+
+const headingControls: { action: EditorAction; label: string }[] = [
+  { action: 'h1', label: 'Heading 1' },
+  { action: 'h2', label: 'Heading 2' },
+  { action: 'h3', label: 'Heading 3' },
+  { action: 'h4', label: 'Heading 4' },
 ]
 
 const tableControls: { action: EditorAction; label: string }[] = [
@@ -43,6 +47,8 @@ const icons: Record<string, string> = {
   h1: '<path d="M4 5v14M13 5v14M4 12h9m4-4 2-2v13m-2 0h4"/>',
   h2: '<path d="M3 5v14M12 5v14M3 12h9m4-3c0-2 4-2 4 0 0 1-1 2-4 5v1h4"/>',
   h3: '<path d="M3 5v14M12 5v14M3 12h9m4-4h4l-2 3c3 0 3 4-2 4"/>',
+  h4: '<path d="M3 5v14M12 5v14M3 12h9m7-5-3 5h5m-2-5v9"/>',
+  heading: '<path d="M5 5v14M17 5v14M5 12h12"/>',
   'bullet-list': '<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1" stroke-width="2.5"/>',
   'ordered-list': '<path d="M10 6h10M10 12h10M10 18h10M3 5l1-1v4m-1 0h2M3 11c0-1 2-1 2 0s-2 2-2 3h2m-2 2h2l-1 1c2 0 2 2-1 2"/>',
   quote: '<path d="M5 10c0-3 1-5 4-6M5 10h5v7H4v-7zm10 0c0-3 1-5 4-6m-4 6h5v7h-6v-7z"/>',
@@ -99,7 +105,17 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">About</button>
             </div>
           </div>
-          ${controls.map(({ action, label, toggle }) =>
+          ${controls.slice(0, 4).map(({ action, label, toggle }) =>
+            `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+          <div class="menu-wrap">
+            <button type="button" class="menu-trigger" data-menu="heading" aria-label="Heading" title="Heading"
+              aria-haspopup="menu" aria-expanded="false">${icon('heading')}${icon('chevron')}</button>
+            <div class="menu" role="menu" aria-label="Heading" hidden>
+              ${headingControls.map(({ action, label }) =>
+                `<button type="button" role="menuitemcheckbox" tabindex="-1" data-action="${action}" aria-label="${label}" aria-checked="false">${icon(action)}<span>${label}</span></button>`).join('')}
+            </div>
+          </div>
+          ${controls.slice(4).map(({ action, label, toggle }) =>
             `<button type="button" data-action="${action}" aria-label="${label}" title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
           <div class="menu-wrap">
             <button type="button" class="menu-trigger" data-menu="table" aria-label="Table" title="Table"
@@ -351,6 +367,9 @@ export class JigsawMdElement extends HTMLElement {
       if (button.hasAttribute('aria-pressed')) {
         button.setAttribute('aria-pressed', String(this.engine.isActive(action as EditorAction)))
       }
+      if (button.hasAttribute('aria-checked')) {
+        button.setAttribute('aria-checked', String(this.engine.isActive(action as EditorAction)))
+      }
       if (action === 'undo') button.disabled = !this.engine.canUndo
       else if (action === 'redo') button.disabled = !this.engine.canRedo
       else if (action === 'image') button.disabled = this.imageDialog.pending
@@ -358,9 +377,12 @@ export class JigsawMdElement extends HTMLElement {
       else if (action === 'delete-column') button.disabled = !this.engine.canDeleteColumn()
       else if (['add-row', 'add-column', 'delete-table'].includes(action)) {
         button.disabled = !this.engine.inTable()
-      } else if (['h1', 'h2', 'h3', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
+      } else if (['h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
         button.disabled = this.engine.inTable()
       }
+      const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
+      heading.disabled = this.engine.inTable()
+      heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
     }
     this.imageDialog.updateControls()
   }

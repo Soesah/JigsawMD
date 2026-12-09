@@ -70,12 +70,13 @@ button {
 }
 button:hover:not(:disabled) { background: var(--hover); }
 button[aria-pressed="true"] { background: var(--selected); border-color: var(--selected-border); }
+button.menu-trigger.active { background: var(--selected); border-color: var(--selected-border); }
 button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
 .toolbar .brand { display: block; width: 28px; height: 28px; flex: none; }
 .toolbar .brand-trigger { padding: 2px; }
 .toolbar .brand-wrap { display: flex; margin-left: 0; margin-right: 6px; }
-.toolbar [data-action="h1"], .toolbar [data-action="bullet-list"], .toolbar .menu-wrap,
+.toolbar [data-action="bullet-list"], .toolbar .menu-wrap,
 .toolbar [data-action="link"], .toolbar [data-action="undo"] { margin-left: 5px; }
 .menu-wrap { position: relative; margin-left: 5px; }
 .toolbar .menu-trigger { gap: 2px; }
@@ -86,6 +87,7 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 }
 .menu[hidden] { display: none; }
 .toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; white-space: nowrap; text-align: left; }
+.toolbar .menu [aria-checked="true"] { background: var(--selected); }
 .toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, .editor:focus-visible {
   outline: 2px solid var(--accent);

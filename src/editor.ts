@@ -5,7 +5,7 @@ type Bookmark = { anchor: Point; focus: Point }
 type Snapshot = { html: string; selection: Bookmark | null }
 export type EditorAction =
   | 'bold' | 'italic' | 'strike' | 'inline-code'
-  | 'h1' | 'h2' | 'h3' | 'bullet-list' | 'ordered-list' | 'quote' | 'code-block'
+  | 'h1' | 'h2' | 'h3' | 'h4' | 'bullet-list' | 'ordered-list' | 'quote' | 'code-block'
   | 'table' | 'add-row' | 'delete-row' | 'add-column' | 'delete-column' | 'delete-table'
 
 const blockSelector = 'p,div,h1,h2,h3,h4,h5,h6,li,pre,blockquote,td,th'
@@ -511,6 +511,7 @@ export class EditorEngine {
       const inline = inlineTags[action]
       if (inline) return this.formatInline(range, inline)
       let block = closest(range.startContainer, blockSelector, this.root)
+      if (!block && /^h[1-4]$/.test(action) && !range.collapsed) block = this.textBlocks(range)[0] ?? null
       if (action === 'table') return this.insertTable(range)
       if (action.includes('row') || action.includes('column') || action === 'delete-table') {
         return this.editTable(range, action)
@@ -519,7 +520,7 @@ export class EditorEngine {
       if (block.matches('td,th')) return
       if (action === 'bullet-list' || action === 'ordered-list') {
         this.toggleList(block, action === 'bullet-list' ? 'ul' : 'ol')
-      } else if (/^h[1-3]$/.test(action)) {
+      } else if (/^h[1-4]$/.test(action)) {
         if (block.localName === 'li' && block.parentElement?.matches('ul,ol')) {
           block = this.liftListItem(block, block.parentElement)
         }
@@ -535,12 +536,16 @@ export class EditorEngine {
   }
 
   isActive(action: EditorAction): boolean {
-    const node = this.savedRange?.startContainer ?? null
+    const range = this.savedRange
+    const node = range?.startContainer ?? null
     const tag = inlineTags[action] ?? ({
-      h1: 'h1', h2: 'h2', h3: 'h3', 'bullet-list': 'ul', 'ordered-list': 'ol',
+      h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', 'bullet-list': 'ul', 'ordered-list': 'ol',
       quote: 'blockquote', 'code-block': 'pre',
     } as Partial<Record<EditorAction, string>>)[action]
-    return tag ? !!closest(node, tag, this.root) : false
+    if (!tag) return false
+    if (closest(node, tag, this.root)) return true
+    return !!range && !range.collapsed && /^h[1-4]$/.test(action) &&
+      this.textBlocks(range)[0]?.localName === tag
   }
 
   inTable(): boolean {
