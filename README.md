@@ -52,7 +52,7 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
-| `locale: string` | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
+| `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
 | `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
@@ -95,7 +95,9 @@ Programmatic property assignments, including restoring settings, do not emit `se
 
 ### Localization
 
-The interface defaults to English; set `locale` to `nl` for Dutch or another BCP 47 language tag for a host-provided language. Locale tags are canonicalized, so for example `NL-be` becomes `nl-BE`. Assigning `translations` **replaces** the instance's entire host catalog; use `{}` to clear it.
+The interface defaults to English; set the property or use `<jigsaw-md locale="nl"></jigsaw-md>` for Dutch, or another BCP 47 language tag for a host-provided language. Locale tags are canonicalized, so for example `NL-be` becomes `nl-BE`. The property, `settings.locale`, and attribute stay synchronized; assigning either property or changing Language reflects the canonical attribute. Removing the attribute restores English and leaves the attribute absent. Attribute changes are programmatic and do not emit `settings-change`. For pre-registration values, an assigned `locale` property takes precedence over `settings.locale`, which takes precedence over markup.
+
+An invalid or empty `locale` attribute is restored to its previous value (or removed if none existed), leaving the effective locale unchanged. The custom-element reaction reports a `TypeError` through the browser's global error reporting; `setAttribute()` itself does not synchronously throw that reaction error. Invalid property or `settings.locale` assignments throw `TypeError` synchronously without changing the attribute or settings. Assigning `translations` **replaces** the instance's entire host catalog; use `{}` to clear it.
 
 Settings offers English, Dutch, all host catalog locales, and the current locale even if it is not in the catalog. Options display native language names where available, with locale tags to distinguish variants; unsupported names fall back to their tags. The current locale is removed from the list after switching away if it is neither bundled nor in the catalog. Changing Language applies immediately without closing Settings, updates both `locale` and `settings.locale`, and emits one `settings-change` event. Assigning `locale`, `settings`, or `translations` programmatically does not emit that event.
 

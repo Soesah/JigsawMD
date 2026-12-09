@@ -95,6 +95,8 @@ function icon(name: string): string {
 }
 
 export class JigsawMdElement extends HTMLElement {
+  static readonly observedAttributes = ['locale']
+
   private readonly localization = new Localization()
   private readonly editorNode: HTMLElement
   private readonly toolbar: HTMLElement
@@ -113,6 +115,7 @@ export class JigsawMdElement extends HTMLElement {
   private pendingValue = ''
   private imageSelector: ImageSelector | null = null
   private generation = 0
+  private reflectingLocale = false
   private statusError: { kind: 'image'; error: Error } | { kind: 'export'; format: ExportFormat; error: Error } | null = null
 
   constructor() {
@@ -180,7 +183,11 @@ export class JigsawMdElement extends HTMLElement {
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
       if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
-      this.settings = settings
+      this.settings = {
+        theme: settings.theme,
+        spellcheck: settings.spellcheck,
+        ...(this.locale === settings.locale ? {} : { locale: settings.locale }),
+      }
       this.dispatchEvent(new CustomEvent<SettingsChangeDetail>('settings-change', {
         bubbles: true, composed: true, detail: this.settings,
       }))
@@ -206,6 +213,19 @@ export class JigsawMdElement extends HTMLElement {
     })
     shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element, this.helpDialog.element, this.aboutDialog.element)
     this.updateLocalization()
+  }
+
+  attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
+    if (name !== 'locale' || this.reflectingLocale || previous === value) return
+    let locale: string
+    try {
+      locale = value === null ? 'en' : canonicalLocale(value)
+    } catch (error) {
+      this.reflectLocaleAttribute(previous)
+      throw error
+    }
+    this.applySettings({ locale }, false)
+    if (value !== null) this.reflectLocaleAttribute(locale)
   }
 
   connectedCallback(): void {
@@ -385,7 +405,7 @@ export class JigsawMdElement extends HTMLElement {
 
   get locale(): string { return this.localization.locale }
   set locale(value: string) {
-    this.settings = { locale: value }
+    this.applySettings({ locale: value })
   }
 
   get translations(): TranslationCatalog { return this.localization.translations }
@@ -431,6 +451,10 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   set settings(value: Partial<EditorSettings>) {
+    this.applySettings(value)
+  }
+
+  private applySettings(value: Partial<EditorSettings>, reflectLocale = true): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
     if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale'].includes(key))) {
       throw new TypeError('settings contains an unknown property.')
@@ -456,7 +480,19 @@ export class JigsawMdElement extends HTMLElement {
     if (this.isConnected) this.updateTheme()
     if (localeChanged) this.updateLocalization()
     else this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
+    if (reflectLocale && 'locale' in value) this.reflectLocaleAttribute(locale)
     this.updateControls()
+  }
+
+  private reflectLocaleAttribute(value: string | null): void {
+    if (this.getAttribute('locale') === value) return
+    this.reflectingLocale = true
+    try {
+      if (value === null) this.removeAttribute('locale')
+      else this.setAttribute('locale', value)
+    } finally {
+      this.reflectingLocale = false
+    }
   }
 
   private readonly onColorPreferenceChange = (): void => {
