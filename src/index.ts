@@ -282,7 +282,7 @@ export class JigsawMdElement extends HTMLElement {
     }
     for (const entry of menus) {
       entry.button.addEventListener('click', (event) => {
-        const opening = entry.menu.hidden
+        const opening = Boolean(entry.menu.hidden)
         setMenu(entry, opening, opening ? 'first' : event.detail === 0 ? 'trigger' : undefined)
       }, { signal })
       entry.button.addEventListener('keydown', (event) => {
