@@ -45,12 +45,14 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 | --- | --- |
 | `value: string` | Read the current Markdown or replace the document. Setting it does not emit `input` and resets undo history when the document changes. |
 | `getMarkdown(): string` | Return the current Markdown. |
-| `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback that selects and uploads an image and returns its URL. Return `null` to cancel. A callback is needed to choose a new image. |
+| `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
-| `image-error` | Bubbling, composed `CustomEvent` with `{ error }` in `detail`, emitted when image selection, upload, or insertion fails. The error is also shown in the component. |
+| `image-error` | Bubbling, composed `CustomEvent` with `{ error }` in `detail`, emitted when image availability, search, selection, upload, or insertion fails. The error is also shown in the component. |
 | `link-dialog-open` | Bubbling, composed `CustomEvent<LinkDialogOpenDetail>` emitted each time the link dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific links are available. |
 | `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `SpecificLink[] \| PromiseLike<SpecificLink[]>`, where each link is `{ text: string, url: string }`. |
+| `image-dialog-open` | Bubbling, composed `CustomEvent<ImageDialogOpenDetail>` emitted each time the image dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific images are available. |
+| `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `SpecificImage[] \| PromiseLike<SpecificImage[]>`, where each image is `{ alt: string, url: string }`. |
 
 The host owns storage and submission; JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
 
@@ -85,9 +87,40 @@ Opening the Specific tab searches with the current query, initially `""`; each s
 
 Choosing a result fills the URL and text, but text selected in the editor when the dialog opened takes precedence over the result's text. Both fields remain editable before Apply link, including when updating an existing link. Provider URLs use the same safety validation as manual URLs. Replacing the document or disconnecting the component closes the link dialog and invalidates pending requests.
 
+### Specific/custom images
+
+The image picker follows the same event/`respondWith()` contract as links. Respond with `true` to `image-dialog-open` to show Standard and Specific tabs. No response or `false` leaves the standard image dialog. The toolbar's Insert image button can open the dialog even without `selectImage`, allowing event-only providers; without either provider, choosing and applying a new image remain disabled. Existing images can still have their alt text edited.
+
+```ts
+import 'jigsaw-md'
+import type { SpecificImage } from 'jigsaw-md'
+
+const editor = document.querySelector('jigsaw-md')!
+
+editor.addEventListener('image-dialog-open', (event) => {
+  event.detail.respondWith(true) // Or a promise resolving to a boolean.
+})
+
+editor.addEventListener('image-search', (event) => {
+  event.detail.respondWith(findImages(event.detail.query))
+})
+
+async function findImages(query: string): Promise<SpecificImage[]> {
+  const response = await fetch(`/api/images?q=${encodeURIComponent(query)}`)
+  if (!response.ok) throw new Error('Unable to search images.')
+  return response.json()
+}
+```
+
+The package exports `SpecificImage`, `ImageDialogOpenDetail`, and `ImageSearchDetail` with typed listeners. Call `respondWith()` synchronously and pass the asynchronous promise, once per event. Late or duplicate responses throw `InvalidStateError`. The Specific tab searches the current query, initially `""`, and every field edit requests new results; Enter retries. Loading and empty states are announced. Rejections, malformed responses, and missing search providers are shown as errors and emit `image-error`.
+
+Selecting a result populates its URL and alt text. The URL remains read-only, as in the upload flow; the alt text is editable and may be empty for decorative images. Apply image inserts at the saved selection or replaces the selected image. Only HTTP(S) and relative image URLs are accepted. Standard continues to use `selectImage` for choosing or uploading a file, without replacing the entered alt text. Uploads disable source switching until they finish or are cancelled.
+
+Superseded searches, closed dialogs, and disconnections invalidate pending lookups. Results for a replaced document cannot be applied; pending responses report the document change, just like pending uploads. Availability errors do not block the standard upload or existing-image editing flow.
+
 ## Editing and Markdown
 
-The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog calls the host to select or upload an image and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. The Table dropdown menu inserts a table and adds or removes rows, columns, or the whole table; row and column actions are enabled only when the selection is inside a table. Use Arrow keys, Home/End, Enter, and Escape to operate the menu. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
+The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The link dialog edits both text and target URL. The image dialog uses the host's selection/upload callback or optional specific image search and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. Source tabs support Arrow keys, Home/End, and Tab; Escape closes the dialog. The Table dropdown menu inserts a table and adds or removes rows, columns, or the whole table; row and column actions are enabled only when the selection is inside a table. Use Arrow keys, Home/End, Enter, and Escape to operate the menu. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 
 At the start of a paragraph, type one of these markers followed by a space:
 

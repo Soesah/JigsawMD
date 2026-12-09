@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { JigsawMdElement, SpecificLink } from '../src/index'
+import type { JigsawMdElement, SpecificLink, SpecificImage } from '../src/index'
 
 declare global {
   interface Window {
@@ -11,6 +11,16 @@ declare global {
       reject: (error: Error) => void
     }[]
     linkEvents: { name: string; bubbles: boolean; composed: boolean }[]
+    imageAvailability: (available: boolean) => void
+    failImageAvailability: (error: Error) => void
+    oldImageAvailability: (available: boolean) => void
+    imageRequests: {
+      query: string
+      resolve: (images: SpecificImage[]) => void
+      reject: (error: Error) => void
+    }[]
+    imagePickerEvents: { name: string; bubbles: boolean; composed: boolean }[]
+    imagePickerErrors: string[]
   }
 }
 
@@ -41,6 +51,41 @@ async function installLinkProvider(page: Page): Promise<void> {
 async function openSpecificLinks(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Edit link' }).click()
   await page.evaluate(() => window.linkAvailability(true))
+  await page.getByRole('tab', { name: 'Specific', exact: true }).click()
+}
+
+async function installImageProvider(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const editor = document.querySelector('jigsaw-md')!
+    editor.selectImage = null
+    window.imageRequests = []
+    window.imagePickerEvents = []
+    window.imagePickerErrors = []
+    editor.addEventListener('image-dialog-open', (event) => {
+      event.detail.respondWith(new Promise<boolean>((resolve, reject) => {
+        window.imageAvailability = resolve
+        window.failImageAvailability = reject
+      }))
+    })
+    editor.addEventListener('image-search', (event) => {
+      event.detail.respondWith(new Promise<SpecificImage[]>((resolve, reject) => {
+        window.imageRequests.push({ query: event.detail.query, resolve, reject })
+      }))
+    })
+    editor.addEventListener('image-error', (event) => {
+      window.imagePickerErrors.push(event.detail.error.message)
+    })
+    for (const name of ['image-dialog-open', 'image-search']) {
+      document.addEventListener(name, (event) => {
+        window.imagePickerEvents.push({ name, bubbles: event.bubbles, composed: event.composed })
+      })
+    }
+  })
+}
+
+async function openSpecificImages(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.evaluate(() => window.imageAvailability(true))
   await page.getByRole('tab', { name: 'Specific', exact: true }).click()
 }
 
@@ -394,6 +439,7 @@ test('uses the host image callback and reports failures', async ({ page }) => {
   })
   await page.getByRole('textbox', { name: 'Markdown editor' }).click()
   await page.getByRole('button', { name: 'Insert image' }).click()
+  await expect(page.getByRole('tablist')).toBeHidden()
   await page.getByLabel('Alt text').fill('A landscape')
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.getByLabel('Image URL')).toHaveValue('https://example.com/image.png')
@@ -419,6 +465,252 @@ test('uses the host image callback and reports failures', async ({ page }) => {
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.locator('#image-dialog .error')).toHaveText('Upload failed')
   expect(await page.evaluate(() => (window as unknown as { imageError: string }).imageError)).toBe('Upload failed')
+})
+
+test('opens the image dialog without providers and retains the standard upload flow', async ({ page }) => {
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).selectImage = null })
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Choose or upload image' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('.image-upload-hint')).toHaveText('Image upload is not configured.')
+  await page.locator('jigsaw-md').evaluate((element) => {
+    ;(element as JigsawMdElement).selectImage = () => '/upload.png'
+  })
+  await expect(page.locator('.image-upload-hint')).toBeHidden()
+  await page.getByLabel('Alt text').fill('Uploaded')
+  await page.getByRole('button', { name: 'Choose or upload image' }).click()
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toContain('![Uploaded](/upload.png)')
+})
+
+test('discovers specific images asynchronously and announces loading and empty results', async ({ page }) => {
+  await installImageProvider(page)
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await page.getByLabel('Alt text').fill('Still editable')
+  await page.evaluate(() => window.imageAvailability(false))
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await expect(page.getByLabel('Alt text')).toHaveValue('Still editable')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openSpecificImages(page)
+  await expect(page.getByRole('status')).toHaveText('Searching images...')
+  await page.evaluate(() => window.imageRequests[0].resolve([]))
+  await expect(page.getByRole('status')).toHaveText('No images found.')
+  expect(await page.evaluate(() => window.imagePickerEvents)).toEqual([
+    { name: 'image-dialog-open', bubbles: true, composed: true },
+    { name: 'image-dialog-open', bubbles: true, composed: true },
+    { name: 'image-search', bubbles: true, composed: true },
+  ])
+})
+
+test('searches and inserts specific images at the saved selection with editable alt text', async ({ page }) => {
+  await setValue(page, 'before after')
+  await installImageProvider(page)
+  await page.getByRole('textbox', { name: 'Markdown editor' }).evaluate((element) => {
+    element.focus()
+    const text = element.querySelector('p')!.firstChild!
+    document.getSelection()!.setBaseAndExtent(text, 7, text, 7)
+  })
+  await openSpecificImages(page)
+  await page.getByLabel('Search specific images').fill('landscape')
+  expect(await page.evaluate(() => window.imageRequests.map(({ query }) => query))).toEqual(['', 'landscape'])
+  await page.evaluate(() => window.imageRequests[1].resolve([{ alt: 'Landscape', url: '/landscape.png' }]))
+  await expect(page.getByRole('status')).toHaveText('1 image found.')
+  await page.getByRole('button', { name: 'Landscape (/landscape.png)', exact: true }).click()
+  await expect(page.getByLabel('Image URL')).toHaveValue('/landscape.png')
+  await expect(page.getByLabel('Image URL')).toHaveAttribute('readonly', '')
+  await expect(page.getByLabel('Alt text')).toHaveValue('Landscape')
+  await expect(page.getByLabel('Alt text')).toBeFocused()
+  await page.getByLabel('Alt text').fill('Adjusted landscape')
+  expect(await markdown(page)).toBe('before after')
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toBe('before ![Adjusted landscape](/landscape.png)after')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  expect(await markdown(page)).toBe('before after')
+})
+
+test('replaces an existing image with a specific result without inserting a second image', async ({ page }) => {
+  await setValue(page, '![Old description](/old.png)')
+  await installImageProvider(page)
+  const image = page.getByRole('textbox', { name: 'Markdown editor' }).locator('img')
+  await image.click()
+  await openSpecificImages(page)
+  await expect(page.getByLabel('Alt text')).toHaveValue('Old description')
+  await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'New description', url: '/new.png' }]))
+  await page.getByRole('button', { name: 'New description (/new.png)', exact: true }).click()
+  await page.getByLabel('Alt text').fill('Edited description')
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  await expect(image).toHaveCount(1)
+  expect(await markdown(page)).toBe('![Edited description](/new.png)')
+  await image.click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.getByLabel('Alt text').fill('Alt-only edit')
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toBe('![Alt-only edit](/new.png)')
+})
+
+test('reports image availability and search failures, validates results, and supports retry', async ({ page }) => {
+  await installImageProvider(page)
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.evaluate(() => window.failImageAvailability(new Error('Image availability failed')))
+  await expect(page.locator('#image-dialog .error')).toHaveText('Image availability failed')
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openSpecificImages(page)
+  await page.evaluate(() => window.imageRequests[0].reject(new Error('Image search failed')))
+  await expect(page.locator('#image-dialog .error')).toHaveText('Image search failed')
+  await expect(page.getByRole('status')).toBeEmpty()
+  await page.getByLabel('Search specific images').fill('retry')
+  await page.evaluate(() => window.imageRequests[1].resolve([{ url: '/missing-alt.png' }] as SpecificImage[]))
+  await expect(page.locator('#image-dialog .error')).toContainText('alt and url strings')
+  await page.getByLabel('Search specific images').press('Enter')
+  await page.evaluate(() => window.imageRequests[2].resolve([]))
+  await expect(page.getByRole('status')).toHaveText('No images found.')
+  await expect(page.locator('#image-dialog .error')).toBeEmpty()
+  await expect(page.locator('.shell > .status')).toBeEmpty()
+  expect(await page.evaluate(() => window.imagePickerErrors)).toEqual([
+    'Image availability failed',
+    'Image search failed',
+    'The image search response must be a list of images with alt and url strings.',
+  ])
+})
+
+test('reports a missing image search provider', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector('jigsaw-md')!.addEventListener('image-dialog-open', (event) => {
+      event.detail.respondWith(true)
+    })
+  })
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.getByRole('tab', { name: 'Specific', exact: true }).click()
+  await expect(page.locator('#image-dialog .error')).toHaveText('No specific image search provider responded.')
+  await expect(page.getByRole('status')).toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+})
+
+test('rejects unsafe specific image URLs and allows decorative images with empty alt text', async ({ page }) => {
+  await setValue(page, '')
+  await installImageProvider(page)
+  await openSpecificImages(page)
+  await page.evaluate(() => window.imageRequests[0].resolve([
+    { alt: 'Unsafe', url: 'javascript:alert(1)' },
+    { alt: '', url: '/decorative.png' },
+  ]))
+  await page.getByRole('button', { name: 'Unsafe (javascript:alert(1))', exact: true }).click()
+  await expect(page.locator('#image-dialog .error')).toHaveText('The image search provider returned an invalid URL.')
+  await expect(page.getByLabel('Image URL')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await page.getByRole('button', { name: '(/decorative.png)', exact: true }).click()
+  await expect(page.getByLabel('Alt text')).toHaveValue('')
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toBe('![](/decorative.png)')
+})
+
+test('ignores stale image results and failures, including across cancelled dialog sessions', async ({ page }) => {
+  await installImageProvider(page)
+  await openSpecificImages(page)
+  await page.getByLabel('Search specific images').fill('new')
+  await page.evaluate(() => {
+    window.imageRequests[1].resolve([{ alt: 'Current', url: '/current.png' }])
+    window.imageRequests[0].reject(new Error('Stale failure'))
+  })
+  await expect(page.getByRole('button', { name: 'Current (/current.png)', exact: true })).toBeVisible()
+  await expect(page.locator('#image-dialog .error')).toBeEmpty()
+  await page.getByLabel('Search specific images').fill('old session')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#image-dialog')).toBeHidden()
+  await openSpecificImages(page)
+  await page.evaluate(() => {
+    window.imageRequests[2].resolve([{ alt: 'Stale', url: '/stale.png' }])
+    window.imageRequests[3].resolve([{ alt: 'Fresh', url: '/fresh.png' }])
+  })
+  await expect(page.getByRole('button', { name: 'Fresh (/fresh.png)', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stale (/stale.png)', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => window.imagePickerErrors)).toEqual([])
+})
+
+test('operates image tabs, search retries, and results using the keyboard', async ({ page }) => {
+  await installImageProvider(page)
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.evaluate(() => window.imageAvailability(true))
+  await page.getByRole('tab', { name: 'Standard', exact: true }).focus()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeFocused()
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Search specific images')).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => window.imageRequests.map(({ query }) => query))).toEqual(['', ''])
+  await page.evaluate(() => window.imageRequests[1].resolve([{ alt: 'Keyboard', url: '/keys.png' }]))
+  await expect(page.getByRole('button', { name: 'Keyboard (/keys.png)', exact: true })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Keyboard (/keys.png)', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Alt text')).toBeFocused()
+  await page.getByRole('tab', { name: 'Specific', exact: true }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('tab', { name: 'Standard', exact: true })).toBeFocused()
+  await expect(page.getByLabel('Search specific images')).toBeHidden()
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toContain('![Keyboard](/keys.png)')
+})
+
+test('protects image lookup across late availability, document replacement, and reconnection', async ({ page }) => {
+  await installImageProvider(page)
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.evaluate(() => { window.oldImageAvailability = window.imageAvailability })
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  await page.evaluate(() => window.oldImageAvailability(true))
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await page.evaluate(() => window.imageAvailability(true))
+  await page.getByRole('tab', { name: 'Specific', exact: true }).click()
+  await setValue(page, 'Replacement')
+  await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'Old', url: '/old.png' }]))
+  await expect(page.locator('#image-dialog .error')).toHaveText('The document changed before the image was ready.')
+  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  expect(await markdown(page)).toBe('Replacement')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openSpecificImages(page)
+  await page.locator('jigsaw-md').evaluate((element) => {
+    element.remove()
+    document.body.append(element)
+  })
+  await expect(page.locator('#image-dialog')).toBeHidden()
+  await openSpecificImages(page)
+  await page.evaluate(() => {
+    window.imageRequests[1].reject(new Error('Disconnected'))
+    window.imageRequests[2].resolve([{ alt: 'Reconnected', url: '/reconnected.png' }])
+  })
+  await page.getByRole('button', { name: 'Reconnected (/reconnected.png)', exact: true }).click()
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toContain('![Reconnected](/reconnected.png)')
+  expect(await page.evaluate(() => window.imagePickerErrors)).toEqual(['The document changed before the image was ready.'])
+})
+
+test('keeps the standard upload independent of superseded specific image searches', async ({ page }) => {
+  await installImageProvider(page)
+  await page.locator('jigsaw-md').evaluate((element) => {
+    ;(element as JigsawMdElement).selectImage = () => new Promise((resolve) => {
+      Object.assign(window, { resolveImage: resolve })
+    })
+  })
+  await openSpecificImages(page)
+  await page.getByRole('tab', { name: 'Standard', exact: true }).click()
+  await page.getByLabel('Alt text').fill('Uploaded image')
+  await page.getByRole('button', { name: 'Choose or upload image' }).click()
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await page.evaluate(() => {
+    window.imageRequests[0].resolve([{ alt: 'Outdated result', url: '/outdated.png' }])
+    ;(window as unknown as { resolveImage(url: string): void }).resolveImage('/upload.png')
+  })
+  await expect(page.getByLabel('Image URL')).toHaveValue('/upload.png')
+  await expect(page.getByLabel('Alt text')).toHaveValue('Uploaded image')
+  await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Apply image' }).click()
+  expect(await markdown(page)).toContain('![Uploaded image](/upload.png)')
 })
 
 test('keeps instances independent and preserves content on reconnection', async ({ page }) => {

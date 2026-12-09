@@ -1,9 +1,9 @@
 import { EditorEngine, type EditorAction } from './editor'
 import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
-import { ImageDialog, type ImageSelector } from './dialogs/image-dialog'
+import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
 import styles from './style.css?inline'
 
-export type { ImageSelector } from './dialogs/image-dialog'
+export type { ImageSelector, SpecificImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { SpecificLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
@@ -252,7 +252,7 @@ export class JigsawMdElement extends HTMLElement {
       }
       if (action === 'undo') button.disabled = !this.engine.canUndo
       else if (action === 'redo') button.disabled = !this.engine.canRedo
-      else if (action === 'image') button.disabled = (!this.imageSelector && !this.engine.selectedImage()) || this.imageDialog.pending
+      else if (action === 'image') button.disabled = this.imageDialog.pending
       else if (action === 'delete-row') button.disabled = !this.engine.canDeleteRow()
       else if (action === 'delete-column') button.disabled = !this.engine.canDeleteColumn()
       else if (['add-row', 'add-column', 'delete-table'].includes(action)) {
@@ -274,6 +274,8 @@ export class JigsawMdElement extends HTMLElement {
 export interface JigsawMdElement {
   addEventListener(type: 'link-dialog-open', listener: (event: CustomEvent<LinkDialogOpenDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'link-search', listener: (event: CustomEvent<LinkSearchDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener(type: 'image-dialog-open', listener: (event: CustomEvent<ImageDialogOpenDetail>) => void, options?: boolean | AddEventListenerOptions): void
+  addEventListener(type: 'image-search', listener: (event: CustomEvent<ImageSearchDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'submit', listener: (event: CustomEvent<SubmitDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener(type: 'image-error', listener: (event: CustomEvent<ImageErrorDetail>) => void, options?: boolean | AddEventListenerOptions): void
   addEventListener<K extends keyof HTMLElementEventMap>(
