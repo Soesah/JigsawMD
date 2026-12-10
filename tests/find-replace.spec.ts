@@ -45,3 +45,20 @@ test('replaces source literally and leaves empty searches unchanged', async ({ p
   await expect(dialog.getByRole('status')).toHaveText('0 replacements.')
   expect(await host.evaluate((element) => (element as JigsawMdElement).value)).toBe('$& $&')
 })
+
+test('does not replace across breaks, images, or intervening blocks', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('jigsaw-md')
+  await host.evaluate((element) => { (element as JigsawMdElement).value = 'a  \nb\n\nc ![image](/image.png) d' })
+  await openFind(page)
+  const dialog = page.getByRole('dialog', { name: 'Find and replace' })
+  await dialog.getByLabel('Replace with').fill('changed')
+  for (const search of ['ab', 'c  d', 'bc']) {
+    await dialog.getByLabel('Find', { exact: true }).fill(search)
+    await dialog.getByRole('button', { name: 'Replace all' }).click()
+    await expect(dialog.getByRole('status')).toHaveText('0 replacements.')
+  }
+  await dialog.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(page.getByRole('textbox', { name: 'Markdown editor' }).locator('img')).toHaveCount(1)
+  expect(await host.evaluate((element) => (element as JigsawMdElement).value)).toContain('![image](/image.png)')
+})

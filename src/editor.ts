@@ -8,7 +8,8 @@ type Snapshot = { html: string; selection: Bookmark | null }
 export type EditorAction =
   | 'bold' | 'italic' | 'strike' | 'inline-code'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'bullet-list' | 'ordered-list' | 'quote' | 'code-block'
-  | 'table' | 'add-row' | 'delete-row' | 'add-column' | 'delete-column' | 'delete-table'
+  | 'table' | 'add-row' | 'add-row-before' | 'delete-row' | 'add-column' | 'add-column-before' | 'delete-column' | 'delete-table'
+  | 'align-left' | 'align-center' | 'align-right' | 'align-default'
 
 const blockSelector = 'p,div,h1,h2,h3,h4,h5,h6,li,pre,blockquote,td,th'
 const inlineTags: Partial<Record<EditorAction, string>> = {
@@ -616,7 +617,7 @@ export class EditorEngine {
       let block = closest(range.startContainer, blockSelector, this.root)
       if (!block && /^h[1-4]$/.test(action) && !range.collapsed) block = this.textBlocks(range)[0] ?? null
       if (action === 'table') return this.insertTable(range)
-      if (action.includes('row') || action.includes('column') || action === 'delete-table') {
+      if (action.includes('row') || action.includes('column') || action.startsWith('align-') || action === 'delete-table') {
         return this.editTable(range, action)
       }
       if (!block) return
@@ -684,6 +685,18 @@ export class EditorEngine {
     return !!cell && !!cell.closest('tbody')
   }
 
+  canInsertRowBefore(): boolean {
+    return this.canDeleteRow()
+  }
+
+  insertSizedTable(rows: number, columns: number): void {
+    if (!Number.isInteger(rows) || rows < 2 || rows > 20 || !Number.isInteger(columns) || columns < 1 || columns > 20) {
+      throw new RangeError('Table size must be 2–20 rows and 1–20 columns.')
+    }
+    if (!this.canPerform('table') || this.inTable()) return
+    this.transact((range) => this.insertTable(range, rows, columns))
+  }
+
   canDeleteColumn(): boolean {
     const cell = closest(this.savedRange?.startContainer ?? null, 'td,th', this.root)
     return (cell?.closest('tr')?.cells.length ?? 0) > 1
@@ -691,17 +704,30 @@ export class EditorEngine {
 
   private textMatches(search: string): Range[] {
     if (!search) return []
-    const groups = new Map<HTMLElement, Text[]>()
-    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT)
-    while (walker.nextNode()) {
-      const node = walker.currentNode as Text
-      const block = closest(node, blockSelector, this.root) ?? this.root
-      const nodes = groups.get(block) ?? []
-      nodes.push(node)
-      groups.set(block, nodes)
+    const groups: Text[][] = []
+    let group: Text[] = []
+    const flush = () => {
+      if (group.length) groups.push(group)
+      group = []
     }
+    const visit = (node: Node) => {
+      if (node instanceof Text) {
+        group.push(node)
+        return
+      }
+      if (!(node instanceof HTMLElement)) return
+      if (node.matches('br,img,hr,input,[contenteditable="false"]')) {
+        flush()
+        return
+      }
+      const block = node !== this.root && node.matches(blockSelector)
+      if (block) flush()
+      node.childNodes.forEach(visit)
+      if (block) flush()
+    }
+    visit(this.root)
     const ranges: Range[] = []
-    for (const nodes of groups.values()) {
+    for (const nodes of groups) {
       const text = nodes.map((node) => node.data).join('')
       let index = 0
       while ((index = text.indexOf(search, index)) >= 0) {
@@ -901,13 +927,13 @@ export class EditorEngine {
     })
   }
 
-  private insertTable(range: Range): void {
+  private insertTable(range: Range, rows = 3, columns = 3): void {
     const table = document.createElement('table')
     const head = table.createTHead()
     const body = table.createTBody()
-    for (let row = 0; row < 3; row++) {
+    for (let row = 0; row < rows; row++) {
       const tr = (row ? body : head).insertRow()
-      for (let col = 0; col < 3; col++) {
+      for (let col = 0; col < columns; col++) {
         const cell = document.createElement(row ? 'td' : 'th')
         cell.append(document.createElement('br'))
         tr.append(cell)
@@ -932,31 +958,44 @@ export class EditorEngine {
       const paragraph = this.emptyParagraph()
       table.replaceWith(paragraph)
       this.caret(paragraph)
-    } else if (action === 'add-row') {
+    } else if (action === 'add-row' || action === 'add-row-before') {
+      if (action === 'add-row-before' && row.parentElement?.localName === 'thead') return
       const newRow = document.createElement('tr')
       for (let i = 0; i < row.cells.length; i++) {
         const newCell = document.createElement('td')
+        const align = table.tHead?.rows[0]?.cells[i]?.getAttribute('align')
+        if (align) newCell.setAttribute('align', align)
         newCell.append(document.createElement('br'))
         newRow.append(newCell)
       }
       if (row.parentElement?.localName === 'thead') {
         const body = table.tBodies[0] ?? table.createTBody()
         body.prepend(newRow)
-      } else row.after(newRow)
+      } else if (action === 'add-row-before') row.before(newRow)
+      else row.after(newRow)
       this.caret(newRow.cells[Math.max(0, index)])
     } else if (action === 'delete-row' && row.parentElement?.localName === 'tbody') {
       const next = row.nextElementSibling ?? row.previousElementSibling ?? table.tHead?.rows[0]
       row.remove()
       if (next instanceof HTMLTableRowElement) this.caret(next.cells[Math.min(index, next.cells.length - 1)])
-    } else if (action === 'add-column' || action === 'delete-column') {
+    } else if (action === 'add-column' || action === 'add-column-before' || action === 'delete-column') {
       for (const tableRow of table.rows) {
-        if (action === 'add-column') {
+        if (action === 'add-column' || action === 'add-column-before') {
           const newCell = document.createElement(tableRow.parentElement?.localName === 'thead' ? 'th' : 'td')
           newCell.append(document.createElement('br'))
-          tableRow.cells[index]?.after(newCell)
+          if (action === 'add-column-before') tableRow.cells[index]?.before(newCell)
+          else tableRow.cells[index]?.after(newCell)
         } else if (tableRow.cells.length > 1) tableRow.cells[index]?.remove()
       }
       this.caret(row.cells[Math.min(index, row.cells.length - 1)])
+    } else if (action.startsWith('align-')) {
+      const alignment = action.slice('align-'.length)
+      for (const tableRow of table.rows) {
+        const target = tableRow.cells[index]
+        if (alignment === 'default') target?.removeAttribute('align')
+        else target?.setAttribute('align', alignment)
+      }
+      this.caret(cell)
     }
   }
 

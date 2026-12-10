@@ -192,7 +192,9 @@ Superseded searches, closed dialogs, and disconnections invalidate pending looku
 
 ## Editing and Markdown
 
-**Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting within a block, but not separate blocks. Visual replacements are one undoable edit.
+**Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting, but not blocks, line breaks, or images. Visual replacements are one undoable edit; undo for source replacements depends on the browser.
+
+The Table menu inserts a default 3-by-3 table or a custom table of 2–20 rows (including the header) and 1–20 columns. In a table, insert rows or columns before or after the current cell, delete them, or set the current column's alignment. A row cannot be inserted before the header.
 
 The logo menu's **Markdown source** toggle switches between the rich-text editor and an editable Markdown textarea. While source mode is active, `value`, `getMarkdown()`, Save, and Markdown downloads use the raw, unsanitized source, and edits emit `input`. HTML downloads use the existing sanitizer. The textarea uses native undo/redo; returning to rich text applies source edits as one undoable change, sanitizes content, and normalizes supported Markdown. Formatting controls are unavailable in source mode. To respect editing restrictions, source mode is unavailable while any `disabledFeatures` are set; setting one while source mode is active returns to rich text.
 

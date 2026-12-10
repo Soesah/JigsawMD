@@ -52,6 +52,12 @@ const headingControls: { action: EditorAction; label: TranslationKey }[] = [
 
 const tableControls: { action: EditorAction; label: TranslationKey }[] = [
   { action: 'table', label: 'insertTable' },
+  { action: 'add-row-before', label: 'addRowBefore' },
+  { action: 'add-column-before', label: 'addColumnBefore' },
+  { action: 'align-default', label: 'alignDefault' },
+  { action: 'align-left', label: 'alignLeft' },
+  { action: 'align-center', label: 'alignCenter' },
+  { action: 'align-right', label: 'alignRight' },
   { action: 'add-row', label: 'addRow' },
   { action: 'delete-row', label: 'deleteRow' },
   { action: 'add-column', label: 'addColumn' },
@@ -75,8 +81,14 @@ const icons: Record<string, string> = {
   'code-block': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>',
   'add-row': '<path d="M3 5h18M3 10h18M3 15h11M3 20h11m4-5v6m-3-3h6"/>',
+  'add-row-before': '<path d="M3 5h11M3 10h11M3 15h18M3 20h18m-1-18v6m-3-3h6"/>',
   'delete-row': '<path d="M3 5h18M3 10h18M3 15h11M3 20h11m2-2h6"/>',
   'add-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-2 1v6m-3-3h6"/>',
+  'add-column-before': '<path d="M5 3v11M10 3v11M15 3v18M20 3v18m-15-1v6m-3-3h6"/>',
+  'align-default': '<path d="M4 5h16M4 9h12M4 13h16M4 17h12"/>',
+  'align-left': '<path d="M4 5h16M4 9h12M4 13h16M4 17h12"/>',
+  'align-center': '<path d="M4 5h16M6 9h12M4 13h16M6 17h12"/>',
+  'align-right': '<path d="M4 5h16M8 9h12M4 13h16M8 17h12"/>',
   'delete-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-4 4h6"/>',
   'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
@@ -106,6 +118,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly editorNode: HTMLElement
   private readonly sourceNode: HTMLTextAreaElement
   private readonly sourceWarning: HTMLDialogElement
+  private readonly tableSizeDialog: HTMLDialogElement
   private readonly toolbar: HTMLElement
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
@@ -148,8 +161,8 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitemcheckbox" aria-checked="false" tabindex="-1" data-source-view>${icon('source-view')}<span data-i18n="sourceView"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="find">${icon('find-replace')}<span data-i18n="findReplace"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
             </div>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
@@ -173,6 +186,7 @@ export class JigsawMdElement extends HTMLElement {
               <div class="menu" role="menu" data-i18n-aria="table" hidden>
                 ${tableControls.map(({ action, label }) =>
                   `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>`).join('')}
+                <button type="button" role="menuitem" tabindex="-1" data-table-size>${icon('table')}<span data-i18n="customTableSize"></span></button>
               </div>
             </div>
             <button type="button" data-action="image" data-i18n-aria="image" data-i18n-title="image">${icon('image')}</button>
@@ -201,11 +215,25 @@ export class JigsawMdElement extends HTMLElement {
             </div>
           </form>
         </dialog>
+        <dialog class="table-size" aria-labelledby="table-size-title">
+          <form>
+            <div class="dialog-header"><h3 id="table-size-title" data-i18n="customTableSize"></h3></div>
+            <label for="table-rows" data-i18n="tableRows"></label>
+            <input id="table-rows" type="number" min="2" max="20" value="3" required>
+            <label for="table-columns" data-i18n="tableColumns"></label>
+            <input id="table-columns" type="number" min="1" max="20" value="3" required>
+            <div class="buttons">
+              <button type="button" data-table-cancel data-i18n="sourceWarningCancel"></button>
+              <button type="submit" data-i18n="insertTable"></button>
+            </div>
+          </form>
+        </dialog>
         <p class="status" part="status" role="alert"></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
+    this.tableSizeDialog = shadow.querySelector('.table-size')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
@@ -360,6 +388,14 @@ export class JigsawMdElement extends HTMLElement {
         this.download(format)
         return
       }
+      const tableSizeButton = (event.target as Element).closest<HTMLButtonElement>('button[data-table-size]')
+      if (tableSizeButton && !tableSizeButton.disabled) {
+        const entry = menus.find((item) => item.menu.contains(tableSizeButton))!
+        setMenu(entry, false, 'trigger')
+        this.tableSizeDialog.showModal()
+        this.tableSizeDialog.querySelector<HTMLInputElement>('#table-rows')!.focus()
+        return
+      }
       const dialogButton = (event.target as Element).closest<HTMLButtonElement>('button[data-dialog-open]')
       if (dialogButton) {
         const entry = menus.find((item) => item.menu.contains(dialogButton))!
@@ -408,13 +444,22 @@ export class JigsawMdElement extends HTMLElement {
       event.preventDefault()
       closeSourceWarning()
     }, { signal })
+    this.tableSizeDialog.querySelector('form')!.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const rows = this.tableSizeDialog.querySelector<HTMLInputElement>('#table-rows')!.valueAsNumber
+      const columns = this.tableSizeDialog.querySelector<HTMLInputElement>('#table-columns')!.valueAsNumber
+      this.tableSizeDialog.close()
+      this.engine?.insertSizedTable(rows, columns)
+      this.updateControls()
+    }, { signal })
+    this.tableSizeDialog.querySelector('[data-table-cancel]')!.addEventListener('click', () => this.tableSizeDialog.close(), { signal })
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
           !this.settingsDialog.element.open && !this.helpDialog.element.open &&
-          !this.documentInfoDialog.element.open && !this.findDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open) {
+          !this.documentInfoDialog.element.open && !this.findDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open && !this.tableSizeDialog.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -433,6 +478,7 @@ export class JigsawMdElement extends HTMLElement {
     this.documentInfoDialog.close()
     this.findDialog.close()
     if (this.sourceWarning.open) this.sourceWarning.close()
+    if (this.tableSizeDialog.open) this.tableSizeDialog.close()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
@@ -649,8 +695,9 @@ export class JigsawMdElement extends HTMLElement {
       else if (action === 'redo') button.disabled = !this.engine.canRedo
       else if (action === 'image') button.disabled = this.imageDialog.pending
       else if (action === 'delete-row') button.disabled = !this.engine.canDeleteRow()
+      else if (action === 'add-row-before') button.disabled = !this.engine.canInsertRowBefore()
       else if (action === 'delete-column') button.disabled = !this.engine.canDeleteColumn()
-      else if (['add-row', 'add-column', 'delete-table'].includes(action)) {
+      else if (['add-row', 'add-column', 'add-column-before', 'delete-table', 'align-default', 'align-left', 'align-center', 'align-right'].includes(action)) {
         button.disabled = !this.engine.inTable()
       } else if (['h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
         button.disabled = this.engine.inTable()
@@ -665,6 +712,7 @@ export class JigsawMdElement extends HTMLElement {
     heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
     const table = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="table"]')!
     table.disabled = this.sourceView || (this.disabledFeatures.has('table') && !this.engine.inTable())
+    this.toolbar.querySelector<HTMLButtonElement>('[data-table-size]')!.disabled = this.sourceView || this.engine.inTable() || !this.engine.canPerform('table')
     const sourceButton = this.toolbar.querySelector<HTMLButtonElement>('[data-source-view]')!
     sourceButton.disabled = !this.sourceView && this.disabledFeatures.size > 0
     sourceButton.setAttribute('aria-checked', String(this.sourceView))
@@ -745,7 +793,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.status, this.sourceWarning, this.tableSizeDialog, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
