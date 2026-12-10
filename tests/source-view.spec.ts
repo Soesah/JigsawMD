@@ -85,6 +85,7 @@ test('warns for lossy source but not Markdown syntax normalization', async ({ pa
   await toggleSource(page)
   const warning = page.getByRole('dialog', { name: 'Content may be lost' })
   await expect(warning).toBeVisible()
+  await expect(warning.getByRole('button', { name: 'Keep editing source' })).toHaveCSS('background-color', 'rgb(59, 119, 24)')
   await expect(warning.getByRole('button', { name: 'Keep editing source' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(source).toBeFocused()

@@ -254,7 +254,7 @@ export class JigsawMdElement extends HTMLElement {
             <div class="dialog-header"><h3 id="source-warning-title" data-i18n="sourceWarningTitle"></h3></div>
             <p id="source-warning-description" data-i18n="sourceWarningDescription"></p>
             <div class="buttons">
-              <button type="button" data-source-cancel data-i18n="sourceWarningCancel"></button>
+              <button type="button" class="primary" data-source-cancel data-i18n="sourceWarningCancel"></button>
               <button type="button" data-source-confirm data-i18n="sourceWarningConfirm"></button>
             </div>
           </form>

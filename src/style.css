@@ -15,6 +15,10 @@
   --confirm-hover: #306011;
   --confirm-disabled: #505e49;
   --confirm-text: #fff;
+  --input-focus: #4c911f;
+  --input-background: #fff8be;
+  --input-foreground: #24292f;
+  --input-placeholder: #57606a;
   --muted-text: #57606a;
   --error: #b42318;
   --danger-hover: #ffebe9;
@@ -93,14 +97,18 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; text-align: start; overflow-wrap: anywhere; }
 .toolbar .menu [aria-checked="true"] { background: var(--selected); }
 .toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, .editor:focus-visible, .source-editor:focus-visible {
+button:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+input:focus-visible, select:focus-visible, .editor:focus-visible, .source-editor:focus-visible {
+  outline: 2px solid var(--input-focus);
+  outline-offset: 2px;
+}
 .submit { margin-inline-start: auto; gap: 4px; }
-.submit, dialog .buttons button[type="submit"] { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
-.submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
-.submit:disabled, dialog .buttons button[type="submit"]:disabled {
+.submit, dialog .buttons button[type="submit"], dialog .buttons button.primary { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
+.submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled), dialog .buttons button.primary:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
+.submit:disabled, dialog .buttons button[type="submit"]:disabled, dialog .buttons button.primary:disabled {
   color: var(--confirm-text); background: var(--confirm-disabled); border-color: var(--confirm-disabled); opacity: 1;
 }
 .editor {
@@ -116,8 +124,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   resize: vertical;
   padding: 16px;
   border: 0;
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--input-foreground);
+  background: var(--input-background);
+  color-scheme: light;
   font: 1em/1.5 ui-monospace, monospace;
 }
 .editor > :first-child { margin-top: 0; }
@@ -141,7 +150,8 @@ dialog .dialog-header { display: flex; align-items: center; justify-content: spa
 dialog .dialog-header h3 { min-width: 0; margin: 0; font-size: 1.17em; overflow-wrap: anywhere; }
 dialog .dialog-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; padding: 6px; }
 dialog .dialog-close svg { display: block; width: 18px; height: 18px; }
-dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--foreground); background: var(--background); }
+dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--input-foreground); background: var(--input-background); color-scheme: light; }
+dialog input::placeholder, .source-editor::placeholder { color: var(--input-placeholder); opacity: 1; }
 dialog .checkbox-label { display: flex; gap: 8px; align-items: center; }
 dialog .about-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 dialog .about-content p { margin: 0; }
@@ -167,7 +177,7 @@ dialog .document-info-body ul, dialog .document-info-body ol { margin: 0 0 10px;
 @media (max-width: 240px) { dialog .help-entry dd { margin-inline-start: 0; } }
 a { color: var(--accent); }
 dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-dialog .buttons button { border-color: var(--border); }
+dialog .buttons button { flex: 1 1 8rem; min-width: min(100%, 8rem); overflow-wrap: anywhere; border-color: var(--border); }
 dialog .buttons button[data-dialog="remove"], .toolbar .menu button[data-action^="delete-"] { color: var(--error); }
 dialog .buttons button[data-dialog="remove"] { border-color: var(--error); }
 dialog .buttons button[data-dialog="remove"]:hover:not(:disabled), .toolbar .menu button[data-action^="delete-"]:hover:not(:disabled) { background: var(--danger-hover); }

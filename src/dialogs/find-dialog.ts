@@ -21,7 +21,7 @@ export class FindDialog {
         <input id="replace-text" type="text">
         <p role="status" aria-live="polite"></p>
         <div class="buttons">
-          <button type="button" data-find-next data-i18n="findNext"></button>
+          <button type="button" class="primary" data-find-next data-i18n="findNext"></button>
           <button type="button" data-replace-all data-i18n="replaceAll"></button>
         </div>
       </form>`
