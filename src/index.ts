@@ -257,6 +257,7 @@ export class JigsawMdElement extends HTMLElement {
           <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
             ${controls.slice(0, 5).map(({ action, label, toggle }) =>
               `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+            <button type="button" data-action="link" data-i18n-aria="link" data-i18n-title="link">${icon('link')}</button>
             <div class="menu-wrap">
               <button type="button" class="menu-trigger" data-menu="heading" data-i18n-aria="heading" data-i18n-title="heading"
                 aria-haspopup="menu" aria-expanded="false">${icon('heading')}${icon('chevron')}</button>
@@ -292,7 +293,6 @@ export class JigsawMdElement extends HTMLElement {
           <div class="toolbar-group" role="group" data-i18n-aria="blocksGroup">
             ${controls.slice(7).map(({ action, label, toggle }) =>
               `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
-            <button type="button" data-action="link" data-i18n-aria="link" data-i18n-title="link">${icon('link')}</button>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="historyGroup">
             <button type="button" data-action="undo" data-i18n-aria="undo" data-i18n-title="undo">${icon('undo')}</button>

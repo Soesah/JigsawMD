@@ -24,6 +24,7 @@ export class HelpDialog {
           { name: 'underline', label: 'underline', description: 'helpUnderline', code: true },
           { name: 'strike', label: 'strike', description: 'helpStrike', code: true },
           { name: 'inline-code', label: 'inlineCode', description: 'helpInlineCode', code: true },
+          { name: 'link', label: 'link', description: 'helpLink' },
           { name: 'heading', label: 'heading', description: 'helpHeading', code: true },
         ],
       },
@@ -41,7 +42,6 @@ export class HelpDialog {
         items: [
           { name: 'quote', label: 'quote', description: 'helpQuote', code: true },
           { name: 'code-block', label: 'codeBlock', description: 'helpCodeBlock', code: true },
-          { name: 'link', label: 'link', description: 'helpLink' },
         ],
       },
       {

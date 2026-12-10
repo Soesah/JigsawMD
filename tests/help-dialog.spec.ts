@@ -24,8 +24,8 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await expect(close).toHaveAttribute('type', 'button')
   await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
   await expect(help.locator('dt > span:last-child')).toHaveText([
-    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Heading',
-    'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block', 'Edit link',
+    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Edit link', 'Heading',
+    'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block',
     'Undo', 'Redo', 'Find and replace', 'Save',
   ])
   await expect(help.getByRole('button')).toHaveCount(1)

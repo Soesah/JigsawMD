@@ -195,7 +195,7 @@ The logo menu's **Markdown source** toggle switches between the rich-text editor
 
 Before switching to rich text, the editor compares parsed document structure and warns if content or formatting cannot survive the conversion. Cancel to keep editing the original source. Markdown syntax changes alone, such as list marker normalization, do not require confirmation. If applying disabled features would force a lossy switch, the settings assignment throws instead; switch explicitly first.
 
-The toolbar supports headings, inline formatting, links, images, lists, blockquotes, code blocks, tables, and history. The Heading menu applies or toggles levels 1–4 and indicates the current level. The Table menu inserts tables and adds or removes rows, columns, or the whole table; row and column actions require a selection inside a table. Select an existing image to edit its alt text or choose a replacement.
+The toolbar groups inline formatting, links, and headings; lists, tables, and images; blockquotes and code blocks; and history. The Heading menu applies or toggles levels 1–4 and indicates the current level. The Table menu inserts tables and adds or removes rows, columns, or the whole table; row and column actions require a selection inside a table. Select an existing image to edit its alt text or choose a replacement.
 
 Use Arrow keys, Home/End, Enter, and Escape in menus; picker tabs also support Tab. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 

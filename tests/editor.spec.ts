@@ -1247,9 +1247,9 @@ test('separates toolbar groups in the requested order and wraps without clipping
     border: getComputedStyle(element).borderLeftWidth,
   })))
   expect(details).toEqual([
-    { label: 'Inline formatting and headings', buttons: ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Heading'], border: '0px' },
+    { label: 'Inline formatting, links, and headings', buttons: ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Edit link', 'Heading'], border: '0px' },
     { label: 'Lists, tables, and images', buttons: ['Bulleted list', 'Numbered list', 'Table', 'Insert image'], border: '1px' },
-    { label: 'Blockquotes, code blocks, and links', buttons: ['Blockquote', 'Code block', 'Edit link'], border: '1px' },
+    { label: 'Blockquotes and code blocks', buttons: ['Blockquote', 'Code block'], border: '1px' },
     { label: 'History', buttons: ['Undo', 'Redo', 'Find and replace'], border: '1px' },
   ])
   expect(await groups.last().evaluate((element) => element.nextElementSibling?.getAttribute('data-action'))).toBe('submit')
