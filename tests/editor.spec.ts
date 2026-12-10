@@ -1247,7 +1247,7 @@ test('separates toolbar groups in the requested order and wraps without clipping
     border: getComputedStyle(element).borderLeftWidth,
   })))
   expect(details).toEqual([
-    { label: 'Inline formatting and headings', buttons: ['Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading'], border: '0px' },
+    { label: 'Inline formatting and headings', buttons: ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Heading'], border: '0px' },
     { label: 'Lists, tables, and images', buttons: ['Bulleted list', 'Numbered list', 'Table', 'Insert image'], border: '1px' },
     { label: 'Blockquotes, code blocks, and links', buttons: ['Blockquote', 'Code block', 'Edit link'], border: '1px' },
     { label: 'History', buttons: ['Undo', 'Redo', 'Find and replace'], border: '1px' },
@@ -1630,11 +1630,11 @@ test('blocks disabled controls and typing shortcuts while allowing removal and u
   await page.keyboard.type('!')
   await host.evaluate((element) => {
     ;(element as JigsawMdElement).settings = { disabledFeatures: [
-      'bold', 'italic', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
+      'bold', 'italic', 'underline', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
       'blockquote', 'code-block', 'link', 'image', 'table',
     ] }
   })
-  for (const name of ['Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading', 'Bulleted list', 'Numbered list', 'Blockquote', 'Code block', 'Edit link', 'Insert image', 'Table']) {
+  for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Heading', 'Bulleted list', 'Numbered list', 'Blockquote', 'Code block', 'Edit link', 'Insert image', 'Table']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeDisabled()
   }
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
@@ -1673,7 +1673,7 @@ test('degrades disabled pasted features to text without altering loaded content'
   const before = await markdown(page)
   await host.evaluate((element) => {
     ;(element as JigsawMdElement).settings = { disabledFeatures: [
-      'bold', 'italic', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
+      'bold', 'italic', 'underline', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
       'blockquote', 'code-block', 'link', 'image', 'table',
     ] }
   })
@@ -2074,4 +2074,23 @@ test('shows a custom chevron on dialog selects while keeping them native and key
   expect(style.image).toContain('svg')
   await select.selectOption('center')
   await expect(select).toHaveValue('center')
+})
+
+test('underline is stored as inline HTML, toggles with the shortcut and a full selection, and can be disabled', async ({ page }) => {
+  await setValue(page, 'plain <u>under</u> text')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await expect(editor.locator('u')).toHaveText('under')
+  expect(await markdown(page)).toBe('plain <u>under</u> text')
+  await setValue(page, 'word')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('ControlOrMeta+U')
+  expect(await markdown(page)).toBe('<u>word</u>')
+  const button = page.getByRole('button', { name: 'Underline' })
+  await page.keyboard.press('ControlOrMeta+A')
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await button.click()
+  expect(await markdown(page)).toBe('word')
+  await page.locator('jigsaw-md').first().evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['underline'] } })
+  await expect(button).toBeDisabled()
 })

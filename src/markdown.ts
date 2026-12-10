@@ -95,10 +95,35 @@ function remarkImageHtml() {
   return (tree: TreeNode) => walk(tree)
 }
 
+// Underline has no Markdown syntax; it is stored as inline <u>…</u> and paired up here.
+function remarkUnderline() {
+  const walk = (node: TreeNode): void => {
+    if (!node.children) return
+    node.children.forEach(walk)
+    const result: TreeNode[] = []
+    for (const child of node.children) {
+      if (child.type === 'html' && /^<\/u>$/i.test((child.value ?? '').trim())) {
+        let open = result.length - 1
+        while (open >= 0 && !(result[open].type === 'html' && /^<u>$/i.test((result[open].value ?? '').trim()))) open--
+        if (open >= 0) {
+          const children = result.splice(open + 1)
+          result.pop()
+          result.push({ type: 'underline', data: { hName: 'u' }, children })
+          continue
+        }
+      }
+      result.push(child)
+    }
+    node.children = result
+  }
+  return (tree: TreeNode) => walk(tree)
+}
+
 const markdownToHtml = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkImageHtml)
+  .use(remarkUnderline)
   .use(remarkRehype)
   .use(rehypeStringify)
 
@@ -106,6 +131,9 @@ const htmlToMarkdown = unified()
   .use(rehypeParse, { fragment: true })
   .use(rehypeRemark, {
     handlers: {
+      u(state, node) {
+        return [{ type: 'html', value: '<u>' }, ...state.all(node), { type: 'html', value: '</u>' }] as never
+      },
       img(_state, node) {
         const properties = node.properties ?? {}
         const url = String(properties.src ?? '')
@@ -138,7 +166,7 @@ type MarkdownNode = {
   meta?: string | null
 }
 
-const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkImageHtml)
+const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkImageHtml).use(remarkUnderline)
 
 function semanticMarkdown(markdown: string): string {
   const tree = markdownParser.parse(markdown) as MarkdownNode
@@ -183,11 +211,11 @@ export function sourceWouldLoseContent(markdown: string): boolean {
 
 const allowed = new Set([
   'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em',
-  'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'table', 'thead',
+  'del', 'u', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'table', 'thead',
   'tbody', 'tr', 'th', 'td', 'a', 'img', 'hr', 'input',
 ])
 const discard = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template'])
-const aliases: Record<string, string> = { b: 'strong', i: 'em', s: 'del', strike: 'del' }
+const aliases: Record<string, string> = { b: 'strong', i: 'em', s: 'del', strike: 'del', ins: 'u' }
 
 export function safeUrl(value: string, image = false): boolean {
   const trimmed = value.trim()
@@ -220,6 +248,7 @@ function cleanNode(node: Node, imageAsText: boolean, doc: Document): Node | null
       weight === 'bold' || weight === 'bolder' || Number(weight) >= 600 ? 'strong' : '',
       node.style.fontStyle === 'italic' || node.style.fontStyle === 'oblique' ? 'em' : '',
       node.style.textDecorationLine.includes('line-through') || node.style.textDecoration.includes('line-through') ? 'del' : '',
+      (node.style.textDecorationLine.includes('underline') || node.style.textDecoration.includes('underline')) && !node.closest('a') && !node.querySelector('a') ? 'u' : '',
     ]
     for (const style of styles) {
       if (!style) continue

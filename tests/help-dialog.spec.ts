@@ -24,7 +24,7 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await expect(close).toHaveAttribute('type', 'button')
   await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
   await expect(help.locator('dt > span:last-child')).toHaveText([
-    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading',
+    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Heading',
     'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block', 'Edit link',
     'Undo', 'Redo', 'Find and replace', 'Save',
   ])
@@ -113,7 +113,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
   await expect(help.locator('[data-help-icon="brand"] img')).toHaveAttribute('src',
     await page.locator('.brand-trigger img').getAttribute('src') ?? '')
   await expect(help.locator('[data-help-icon="submit"]')).toHaveText('Save')
-  await expect(help.locator('.help-button')).toHaveCount(21)
+  await expect(help.locator('.help-button')).toHaveCount(22)
   const shortcuts = await host.evaluate((element) =>
     [...element.shadowRoot!.querySelectorAll('#help-dialog code')].map((code) => code.textContent))
   for (const shortcut of [

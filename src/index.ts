@@ -36,6 +36,7 @@ function registerInterfaceFont(doc: Document): void {
 const controls: { action: EditorAction; label: TranslationKey; toggle?: boolean }[] = [
   { action: 'bold', label: 'bold', toggle: true },
   { action: 'italic', label: 'italic', toggle: true },
+  { action: 'underline', label: 'underline', toggle: true },
   { action: 'strike', label: 'strike', toggle: true },
   { action: 'inline-code', label: 'inlineCode', toggle: true },
   { action: 'bullet-list', label: 'bulletList', toggle: true },
@@ -72,6 +73,7 @@ const tableControls: { action: EditorAction; label: TranslationKey }[] = [
 const icons: Record<string, string> = {
   bold: '<path d="M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z"/>',
   italic: '<path d="M10 4h8M6 20h8M14 4l-4 16"/>',
+  underline: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
   strike: '<path d="M5 12h14M16 7c-.8-2-2.4-3-4.5-3-2.5 0-4 1.3-4 3.2 0 1.3.8 2.2 2.4 2.8M8 17c.7 2 2.4 3 4.7 3 2.3 0 3.8-1.2 3.8-3 0-1.2-.8-2-2.3-2.6"/>',
   'inline-code': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
   h1: '<path d="M4 5v14M13 5v14M4 12h9m4-4 2-2v13m-2 0h4"/>',
@@ -253,7 +255,7 @@ export class JigsawMdElement extends HTMLElement {
             </div>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
-            ${controls.slice(0, 4).map(({ action, label, toggle }) =>
+            ${controls.slice(0, 5).map(({ action, label, toggle }) =>
               `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
             <div class="menu-wrap">
               <button type="button" class="menu-trigger" data-menu="heading" data-i18n-aria="heading" data-i18n-title="heading"
@@ -265,7 +267,7 @@ export class JigsawMdElement extends HTMLElement {
             </div>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="listsGroup">
-            ${controls.slice(4, 6).map(({ action, label, toggle }) =>
+            ${controls.slice(5, 7).map(({ action, label, toggle }) =>
               `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
             <div class="menu-wrap">
               <button type="button" class="menu-trigger" data-menu="table" data-i18n-aria="table" data-i18n-title="table"
@@ -288,7 +290,7 @@ export class JigsawMdElement extends HTMLElement {
             <button type="button" data-action="image" data-i18n-aria="image" data-i18n-title="image">${icon('image')}</button>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="blocksGroup">
-            ${controls.slice(6).map(({ action, label, toggle }) =>
+            ${controls.slice(7).map(({ action, label, toggle }) =>
               `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
             <button type="button" data-action="link" data-i18n-aria="link" data-i18n-title="link">${icon('link')}</button>
           </div>

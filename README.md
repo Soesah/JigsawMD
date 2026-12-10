@@ -86,7 +86,7 @@ editor.addEventListener('settings-change', (event) => {
 
 The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en' }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list, removes duplicates, and `[]` re-enables all features. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
 
-Supported `disabledFeatures` identifiers are `bold`, `italic`, `strike`, `inline-code`, `heading`, `bullet-list`, `ordered-list`, `blockquote`, `code-block`, `link`, `image`, and `table`. Disabled features cannot be newly inserted using toolbar controls, supported keyboard or Markdown typing shortcuts, or rich-text paste. Paste retains usable text, including image alt text, rather than inserting disabled structures. Existing formatting can be removed; existing links can be edited or removed, and an existing image's alt text can be edited without replacing its URL. Disabling links or images closes an open picker and invalidates pending requests. Disabled controls remain visible but unavailable except for these existing-content operations.
+Supported `disabledFeatures` identifiers are `bold`, `italic`, `underline`, `strike`, `inline-code`, `heading`, `bullet-list`, `ordered-list`, `blockquote`, `code-block`, `link`, `image`, and `table`. Disabled features cannot be newly inserted using toolbar controls, supported keyboard or Markdown typing shortcuts, or rich-text paste. Paste retains usable text, including image alt text, rather than inserting disabled structures. Existing formatting can be removed; existing links can be edited or removed, and an existing image's alt text can be edited without replacing its URL. Disabling links or images closes an open picker and invalidates pending requests. Disabled controls remain visible but unavailable except for these existing-content operations.
 
 When the caret is in a code block, a **Code language** field appears above the editor with common-language suggestions. It reads and sets the fenced-code info string (for example ` ```js `), stored as a `language-*` class and round-tripped through Markdown, source view, and HTML export. Only letters, numbers, `_`, `+`, and `-` are accepted; an empty value removes the language. The field is disabled when `code-block` is in `disabledFeatures`.
 
@@ -208,6 +208,8 @@ At the start of a paragraph, type one of these markers followed by a space:
 | One or more digits followed by `.` + Space, e.g. `1.` | Numbered list |
 | `>` + Space | Blockquote |
 | `` ``` `` or `~~~` + Space | Fenced code block |
+
+Underline (toolbar or Ctrl/Cmd+U) has no Markdown syntax, so it is stored as inline HTML `<u>text</u>`; it renders in rich view and HTML export and is supported by the round-trip check.
 
 While typing within a block, `**bold**`, `*italic*`, `~~strikethrough~~`, and `` `code` `` become formatted as soon as the closing marker is typed.
 

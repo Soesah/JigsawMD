@@ -21,6 +21,7 @@ export class HelpDialog {
         items: [
           { name: 'bold', label: 'bold', description: 'helpBold', code: true },
           { name: 'italic', label: 'italic', description: 'helpItalic', code: true },
+          { name: 'underline', label: 'underline', description: 'helpUnderline', code: true },
           { name: 'strike', label: 'strike', description: 'helpStrike', code: true },
           { name: 'inline-code', label: 'inlineCode', description: 'helpInlineCode', code: true },
           { name: 'heading', label: 'heading', description: 'helpHeading', code: true },

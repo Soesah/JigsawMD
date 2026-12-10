@@ -6,14 +6,14 @@ type Point = { path: number[]; offset: number }
 type Bookmark = { anchor: Point; focus: Point }
 type Snapshot = { html: string; selection: Bookmark | null }
 export type EditorAction =
-  | 'bold' | 'italic' | 'strike' | 'inline-code'
+  | 'bold' | 'italic' | 'underline' | 'strike' | 'inline-code'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'bullet-list' | 'ordered-list' | 'quote' | 'code-block'
   | 'table' | 'add-row' | 'add-row-before' | 'delete-row' | 'add-column' | 'add-column-before' | 'delete-column' | 'delete-table'
   | 'align-left' | 'align-center' | 'align-right' | 'align-default'
 
 const blockSelector = 'p,div,h1,h2,h3,h4,h5,h6,li,pre,blockquote,td,th'
 const inlineTags: Partial<Record<EditorAction, string>> = {
-  bold: 'strong', italic: 'em', strike: 'del', 'inline-code': 'code',
+  bold: 'strong', italic: 'em', underline: 'u', strike: 'del', 'inline-code': 'code',
 }
 
 function selectionFor(root: HTMLElement): Selection | null {
@@ -53,7 +53,7 @@ function closest(node: Node | null, selector: string, root: HTMLElement): HTMLEl
 
 function restrictPaste(fragment: DocumentFragment, disabled: (feature: EditorFeature) => boolean): void {
   const marks: [string, EditorFeature][] = [
-    ['strong', 'bold'], ['em', 'italic'], ['del', 'strike'], ['a', 'link'],
+    ['strong', 'bold'], ['em', 'italic'], ['del', 'strike'], ['u', 'underline'], ['a', 'link'],
   ]
   for (const [selector, feature] of marks) {
     if (disabled(feature)) {
@@ -277,7 +277,7 @@ export class EditorEngine {
       return
     }
     const formatActions: Record<string, EditorAction> = {
-      formatBold: 'bold', formatItalic: 'italic', formatStrikeThrough: 'strike',
+      formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'underline', formatStrikeThrough: 'strike',
       insertUnorderedList: 'bullet-list', insertOrderedList: 'ordered-list',
     }
     const formatAction = formatActions[event.inputType]
@@ -331,9 +331,9 @@ export class EditorEngine {
         event.preventDefault()
         if (key === 'y' || event.shiftKey) this.redo()
         else this.undo()
-      } else if (['b', 'i'].includes(key) && !event.shiftKey) {
+      } else if (['b', 'i', 'u'].includes(key) && !event.shiftKey) {
         event.preventDefault()
-        this.action(key === 'b' ? 'bold' : 'italic')
+        this.action(key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'underline')
       }
     } else if (event.key === 'Tab' && this.nextCell(event.shiftKey)) {
       event.preventDefault()
