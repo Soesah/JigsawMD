@@ -24,9 +24,9 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await expect(close).toHaveAttribute('type', 'button')
   await expect(close.locator('svg')).toHaveAttribute('aria-hidden', 'true')
   await expect(help.locator('dt > span:last-child')).toHaveText([
-    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Find and replace', 'Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading',
+    'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Strikethrough', 'Inline code', 'Heading',
     'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block', 'Edit link',
-    'Undo', 'Redo', 'Save',
+    'Undo', 'Redo', 'Find and replace', 'Save',
   ])
   await expect(help.getByRole('button')).toHaveCount(1)
   await expect(help).toContainText('Ctrl/Cmd+B')
@@ -84,14 +84,13 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
     ['document-info', '[data-dialog-open="document-info"]'],
     ['source-view', '[data-source-view]'],
     ['download-html', '[data-download="html"]'], ['download-markdown', '[data-download="markdown"]'],
-    ['find-replace', '[data-dialog-open="find"]'],
     ['bold', '[data-action="bold"]'], ['italic', '[data-action="italic"]'],
     ['strike', '[data-action="strike"]'], ['inline-code', '[data-action="inline-code"]'],
     ['heading', '[data-menu="heading"]'], ['bullet-list', '[data-action="bullet-list"]'],
     ['ordered-list', '[data-action="ordered-list"]'], ['table', '[data-menu="table"]'],
     ['image', '[data-action="image"]'], ['quote', '[data-action="quote"]'],
     ['code-block', '[data-action="code-block"]'], ['link', '[data-action="link"]'],
-    ['undo', '[data-action="undo"]'], ['redo', '[data-action="redo"]'],
+    ['undo', '[data-action="undo"]'], ['redo', '[data-action="redo"]'], ['find-replace', '[data-find-open]'],
   ]
   const illustrations = await host.evaluate((element, mappings) => {
     const root = element.shadowRoot!

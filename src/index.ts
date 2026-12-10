@@ -205,7 +205,6 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitemcheckbox" aria-checked="false" tabindex="-1" data-source-view>${icon('source-view')}<span data-i18n="sourceView"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="find">${icon('find-replace')}<span data-i18n="findReplace"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
             </div>
           </div>
@@ -243,6 +242,7 @@ export class JigsawMdElement extends HTMLElement {
           <div class="toolbar-group" role="group" data-i18n-aria="historyGroup">
             <button type="button" data-action="undo" data-i18n-aria="undo" data-i18n-title="undo">${icon('undo')}</button>
             <button type="button" data-action="redo" data-i18n-aria="redo" data-i18n-title="redo">${icon('redo')}</button>
+            <button type="button" data-find-open data-i18n-aria="findReplace" data-i18n-title="findReplace">${icon('find-replace')}</button>
           </div>
           <button type="button" class="submit" data-action="submit" data-i18n="save" data-i18n-title="save"></button>
         </div>
@@ -457,13 +457,16 @@ export class JigsawMdElement extends HTMLElement {
         this.tableSizeDialog.querySelector<HTMLInputElement>('#table-rows')!.focus()
         return
       }
+      if ((event.target as Element).closest('button[data-find-open]')) {
+        this.findDialog.open()
+        return
+      }
       const dialogButton = (event.target as Element).closest<HTMLButtonElement>('button[data-dialog-open]')
       if (dialogButton) {
         const entry = menus.find((item) => item.menu.contains(dialogButton))!
         setMenu(entry, false, 'trigger')
         if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings, this.localization.availableLocales)
         else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
-        else if (dialogButton.dataset.dialogOpen === 'find') this.findDialog.open()
         else if (dialogButton.dataset.dialogOpen === 'document-info') {
           if (this.sourceView) {
             const preview = this.ownerDocument.createElement('div')

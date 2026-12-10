@@ -2,9 +2,19 @@ import { expect, test, type Page } from '@playwright/test'
 import type { JigsawMdElement } from '../src/index'
 
 async function openFind(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'JigsawMD menu' }).click()
-  await page.getByRole('menuitem', { name: 'Find and replace' }).click()
+  await page.getByRole('button', { name: 'Find and replace' }).click()
 }
+
+test('opens from the toolbar by keyboard and restores focus', async ({ page }) => {
+  await page.goto('/')
+  const trigger = page.getByRole('button', { name: 'Find and replace' })
+  await expect(trigger.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Find and replace' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
 
 test('finds and replaces literal text across inline formatting with undo', async ({ page }) => {
   await page.goto('/')
@@ -12,6 +22,7 @@ test('finds and replaces literal text across inline formatting with undo', async
   await host.evaluate((element) => { (element as JigsawMdElement).value = 'Hel**lo** world. Hello world.' })
   await openFind(page)
   const dialog = page.getByRole('dialog', { name: 'Find and replace' })
+  await expect(dialog.getByRole('button', { name: 'Find next' })).toHaveCSS('background-color', 'rgb(59, 119, 24)')
   await dialog.getByLabel('Find', { exact: true }).fill('Hello')
   await dialog.getByLabel('Replace with').fill('<safe>')
   await dialog.getByRole('button', { name: 'Find next' }).click()

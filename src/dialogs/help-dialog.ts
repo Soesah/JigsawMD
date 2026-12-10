@@ -14,7 +14,6 @@ export class HelpDialog {
           { name: 'source-view', label: 'sourceView', description: 'helpSourceView' },
           { name: 'download-html', label: 'downloadHtml', description: 'helpDownloadHtml' },
           { name: 'download-markdown', label: 'downloadMarkdown', description: 'helpDownloadMarkdown' },
-          { name: 'find-replace', label: 'findReplace', description: 'helpFindReplace' },
         ],
       },
       {
@@ -49,6 +48,7 @@ export class HelpDialog {
         items: [
           { name: 'undo', label: 'undo', description: 'helpUndo', code: true },
           { name: 'redo', label: 'redo', description: 'helpRedo', code: true },
+          { name: 'find-replace', label: 'findReplace', description: 'helpFindReplace' },
           { name: 'submit', label: 'save', description: 'helpSave', code: true },
         ],
       },
