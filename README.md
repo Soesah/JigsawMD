@@ -1,19 +1,8 @@
 # JigsawMD
 
-JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It has one rich-text editing surface, a formatting toolbar, Markdown typing shortcuts, and undo/redo. The editing engine is implemented with browser APIs; Markdown libraries handle parsing and serialization.
-
-The toolbar starts with the Front Crafter logo button, which opens Settings, Markdown help, Document info, download actions, and About. Markdown help illustrates each control and the available Markdown shortcuts in toolbar order. Visual groups separate inline formatting and headings; lists, tables, and images; blockquotes, code blocks, and links; and undo/redo history. Save follows. Dialogs can be dismissed with the close button in the top-right corner or Escape.
-
-The interface uses the bundled Ubuntu Regular font, with system fonts as a fallback. Document text inherits typography from the surrounding page or the `<jigsaw-md>` element, while code remains monospace; `jigsaw-md::part(editor)` can override the editing surface. The font is licensed under the Ubuntu Font Licence 1.0; see `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` to load the embedded font.
+JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It provides a rich-text editor with formatting, Markdown shortcuts, undo/redo, and optional host-provided link and image pickers.
 
 ## Setup
-
-From this repository, install dependencies and build the package:
-
-```sh
-npm install
-npm run build
-```
 
 Once published, install the package with `npm install @soesah/jigsaw-md`, or install a built local checkout with `npm install /path/to/JigsawMD`. Then import it with an ES module bundler:
 
@@ -41,7 +30,7 @@ Once published, install the package with `npm install @soesah/jigsaw-md`, or ins
 </script>
 ```
 
-Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser module. Importing the module registers the custom element. The package also exports `JigsawMdElement` and TypeScript types.
+Alternatively, [build this repository](#development) and import `dist/jigsaw-md.js` as a browser module. Importing the module registers the custom element. The package also exports `JigsawMdElement` and TypeScript types.
 
 ## API
 
@@ -67,15 +56,21 @@ Alternatively, build this repository and import `dist/jigsaw-md.js` as a browser
 
 The host owns storage and submission; apart from user-initiated local downloads, JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
 
-### Logo menu and downloads
+### Menu and document information
 
-The logo menu provides Settings (appearance, language, and spellcheck), Markdown help, Document info, HTML and Markdown downloads, and About (credits, package version, and repository link). Arrow keys, Home/End, Enter, and Escape operate the menu.
+The logo menu provides Settings, Markdown help, Document info, HTML and Markdown downloads, and About. Use Arrow keys, Home/End, Enter, and Escape to operate the menu; dialogs close with their close button or Escape.
 
-Download HTML creates `document.html`, a standalone UTF-8 HTML document containing the current formatted content. Download Markdown creates `document.md` with the current `getMarkdown()` result. Both downloads are local and do not submit or change the document. HTML is generated from the normalized Markdown using the editor's sanitizer; it does not include the editor interface or styles. Image URLs remain references: images are neither downloaded nor embedded, relative URLs may not work when the file is opened locally, and opening an exported HTML file may request remote images. Browser download settings can prevent or change the resulting download; failures reported by the browser after initiation cannot be detected by the editor.
+The toolbar's **Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting, but not blocks, line breaks, or images. Visual replacements are one undoable edit; undo for source replacements depends on the browser.
 
-Document info snapshots the current editing surface each time it opens. The word count includes document text, link text, image alt text, table and list text, and visible code; it excludes Markdown markup, task markers, image URLs and titles, and link destinations unless they are displayed as text. Adjacent inline formatting is counted as part of the same word. It uses the browser's multilingual word segmentation, counting segments containing letters or numbers; results can vary between browsers. If segmentation is unavailable, the dialog labels its Unicode letter/number-run fallback as approximate, particularly for languages without spaces. An empty document has zero words. Opening the dialog does not fetch external content or change the document or history.
+The Table menu inserts a default 3-by-3 table or a custom table of 2–20 rows (including the header) and 1–20 columns. In a table, insert rows or columns before or after the current cell, delete them, or set the current column's alignment. A row cannot be inserted before the header.
 
-The heading outline lists H1–H6 in document order. Advisory guidance identifies multiple H1s, a first heading other than H1, and jumps to a deeper heading that skip a level; moving to a higher-level heading is not a jump. No warning is issued solely because a document has no headings or no H1. These suggestions are not Markdown validity rules, and multiple H1s can be appropriate.
+Downloads are local and do not submit or change the document. `document.md` contains the current `getMarkdown()` result; `document.html` is a standalone UTF-8 document generated from normalized Markdown using the sanitizer, without editor UI or styles. Images remain URL references, not embedded files: relative URLs may not work locally, and opening the HTML may request remote images. Browser settings may prevent or change downloads; failures after initiation cannot be detected by the editor.
+
+Document info snapshots the current editing surface each time it opens. Its word count includes text, image alt text, table and list text, and visible code, but excludes Markdown markup, task markers, image URLs and titles, and link destinations unless displayed. Adjacent inline formatting stays in the same word. Multilingual segmentation counts segments containing letters or numbers and varies by browser; when unavailable, a Unicode letter/number-run fallback is labeled approximate, especially for languages without spaces. An empty document has zero words. The dialog does not fetch external content or change the document or history.
+
+The H1–H6 outline lists headings in document order and advises on multiple H1s, a first heading other than H1, and jumps to a deeper heading that skip a level. Moving to a higher-level heading is not a jump; no headings or no H1 alone produces no warning. These are suggestions, not Markdown validity rules: multiple H1s can be appropriate.
+
+### Settings
 
 Settings apply immediately. Preferences are per instance, with no built-in persistence; an application can save and restore them:
 
@@ -103,7 +98,7 @@ The interface defaults to English; set the property or use `<jigsaw-md locale="n
 
 An invalid or empty `locale` attribute is restored to its previous value (or removed if none existed), leaving the effective locale unchanged. The custom-element reaction reports a `TypeError` through the browser's global error reporting; `setAttribute()` itself does not synchronously throw that reaction error. Invalid property or `settings.locale` assignments throw `TypeError` synchronously without changing the attribute or settings. Assigning `translations` **replaces** the instance's entire host catalog; use `{}` to clear it.
 
-Settings offers English, Dutch, all host catalog locales, and the current locale even if it is not in the catalog. Options display native language names where available, with locale tags to distinguish variants; unsupported names fall back to their tags. The current locale is removed from the list after switching away if it is neither bundled nor in the catalog. Changing Language applies immediately without closing Settings, updates both `locale` and `settings.locale`, and emits one `settings-change` event. Assigning `locale`, `settings`, or `translations` programmatically does not emit that event.
+Settings offers English, Dutch, host catalog locales, and the current locale. Options use native names when available and tags to distinguish variants; unsupported names fall back to tags. A current locale that is neither bundled nor in the catalog disappears from the list after switching away. Changing Language applies immediately without closing Settings, updates both `locale` and `settings.locale`, and emits one `settings-change` event. Programmatic assignments do not emit that event.
 
 Each dictionary may contain `messages` and an optional `direction` (`ltr` or `rtl`):
 
@@ -192,15 +187,13 @@ Superseded searches, closed dialogs, and disconnections invalidate pending looku
 
 ## Editing and Markdown
 
-**Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting, but not blocks, line breaks, or images. Visual replacements are one undoable edit; undo for source replacements depends on the browser.
-
-The Table menu inserts a default 3-by-3 table or a custom table of 2–20 rows (including the header) and 1–20 columns. In a table, insert rows or columns before or after the current cell, delete them, or set the current column's alignment. A row cannot be inserted before the header.
-
 The logo menu's **Markdown source** toggle switches between the rich-text editor and an editable Markdown textarea. While source mode is active, `value`, `getMarkdown()`, Save, and Markdown downloads use the raw, unsanitized source, and edits emit `input`. HTML downloads use the existing sanitizer. The textarea uses native undo/redo; returning to rich text applies source edits as one undoable change, sanitizes content, and normalizes supported Markdown. Formatting controls are unavailable in source mode. To respect editing restrictions, source mode is unavailable while any `disabledFeatures` are set; setting one while source mode is active returns to rich text.
 
 Before switching to rich text, the editor compares parsed document structure and warns if content or formatting cannot survive the conversion. Cancel to keep editing the original source. Markdown syntax changes alone, such as list marker normalization, do not require confirmation. If applying disabled features would force a lossy switch, the settings assignment throws instead; switch explicitly first.
 
-The toolbar supports headings, bold, italic, strikethrough, inline code, links, images, lists, blockquotes, code blocks, tables, and history. The Heading dropdown applies or toggles heading levels 1–4 and indicates the current level. The link dialog edits both text and target URL. The image dialog uses the host's selection/upload callback or optional specific image search and accepts alt text; click an existing image and open the dialog to update its alt text or choose a replacement. Source tabs support Arrow keys, Home/End, and Tab; Escape closes the dialog. The Table dropdown menu inserts a table and adds or removes rows, columns, or the whole table; row and column actions are enabled only when the selection is inside a table. Use Arrow keys, Home/End, Enter, and Escape to operate the menus. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
+The toolbar supports headings, inline formatting, links, images, lists, blockquotes, code blocks, tables, and history. The Heading menu applies or toggles levels 1–4 and indicates the current level. The Table menu inserts tables and adds or removes rows, columns, or the whole table; row and column actions require a selection inside a table. Select an existing image to edit its alt text or choose a replacement.
+
+Use Arrow keys, Home/End, Enter, and Escape in menus; picker tabs also support Tab. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 
 At the start of a paragraph, type one of these markers followed by a space:
 
@@ -217,6 +210,10 @@ While typing within a block, `**bold**`, `*italic*`, `~~strikethrough~~`, and ``
 The component parses and emits GFM, including task lists, table alignment, autolinks, and fenced code-block languages. Supported rich formatting is retained when pasting; unsupported markup is simplified and executable content is discarded. Link URLs accept HTTP(S), `mailto:`, `tel:`, and relative URLs; images accept HTTP(S) and relative URLs. Image alt text can be left empty for decorative images.
 
 Markdown is normalized rather than preserved byte-for-byte: marker style, whitespace, references, and layout may change. Embedded HTML and features that cannot be represented by the editor's supported elements are not preserved. Avoid complex table content such as merged cells or multiple blocks in one cell. The editor targets current evergreen browsers.
+
+### Typography
+
+Document text inherits typography from the surrounding page or `<jigsaw-md>`; code remains monospace. Use `jigsaw-md::part(editor)` to override the editing surface. The interface uses bundled Ubuntu Regular with system-font fallback. Its Ubuntu Font Licence 1.0 and notice are included as `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` for the embedded font.
 
 ## Development
 
