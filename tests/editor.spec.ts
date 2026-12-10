@@ -2046,3 +2046,32 @@ test('uses green for selected toolbar states', async ({ page }) => {
   expect(g).toBeGreaterThan(b)
   expect(g).toBeGreaterThanOrEqual(r)
 })
+
+test('renders task-list checkboxes with a green SVG check that stays toggleable', async ({ page }) => {
+  await setValue(page, '- [x] done\n- [ ] todo')
+  const boxes = page.getByRole('textbox', { name: 'Markdown editor' }).locator('input[type="checkbox"]')
+  const checked = await boxes.first().evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { appearance: style.appearance, background: style.backgroundColor, image: style.backgroundImage, width: parseFloat(style.width) }
+  })
+  expect(checked.appearance).toBe('none')
+  expect(checked.background).toBe('rgb(59, 119, 24)')
+  expect(checked.image).toContain('svg')
+  expect(checked.width).toBeGreaterThan(16)
+  await boxes.nth(1).click()
+  await expect(boxes.nth(1)).toBeChecked()
+  expect(await markdown(page)).toContain('[x] todo')
+})
+
+test('shows a custom chevron on dialog selects while keeping them native and keyboard usable', async ({ page }) => {
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  const select = page.locator('#image-dialog select')
+  const style = await select.evaluate((element) => {
+    const css = getComputedStyle(element)
+    return { appearance: css.appearance, image: css.backgroundImage }
+  })
+  expect(style.appearance).toBe('none')
+  expect(style.image).toContain('svg')
+  await select.selectOption('center')
+  await expect(select).toHaveValue('center')
+})
