@@ -172,15 +172,25 @@ export class EditorEngine {
 
   setMarkdown(markdown: string): void {
     if (this.history.length && markdown === this.getMarkdown()) return
+    this.renderMarkdown(markdown)
+    this.history = [this.snapshot()]
+    this.historyIndex = 0
+    this.lastTyping = 0
+    this.selectionChanged()
+  }
+
+  applySource(markdown: string): void {
+    this.renderMarkdown(markdown)
+    this.commit(false, false, false)
+    this.selectionChanged()
+  }
+
+  private renderMarkdown(markdown: string): void {
     this.root.replaceChildren(renderMarkdown(markdown))
     if (!this.root.textContent?.trim() && !this.root.querySelector('img,table,hr,input')) {
       this.root.replaceChildren(this.emptyParagraph())
     }
     this.savedRange = null
-    this.history = [this.snapshot()]
-    this.historyIndex = 0
-    this.lastTyping = 0
-    this.selectionChanged()
   }
 
   get canUndo(): boolean { return this.historyIndex > 0 }
@@ -238,7 +248,7 @@ export class EditorEngine {
     return { html: this.root.innerHTML, selection: this.bookmark() }
   }
 
-  private commit(group: boolean, composition = this.composing): void {
+  private commit(group: boolean, composition = this.composing, notify = true): void {
     const now = Date.now()
     const current = this.snapshot()
     if (current.html === this.history[this.historyIndex]?.html) return
@@ -254,7 +264,7 @@ export class EditorEngine {
     }
     this.lastTyping = group ? now : 0
     this.lastTypingSelection = JSON.stringify(current.selection)
-    this.changed()
+    if (notify) this.changed()
     this.selectionChanged()
   }
 

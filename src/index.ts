@@ -5,7 +5,7 @@ import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
 import { DocumentInfoDialog } from './dialogs/document-info-dialog'
-import { renderHtmlDocument } from './markdown'
+import { renderHtmlDocument, renderMarkdown } from './markdown'
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
@@ -82,6 +82,7 @@ const icons: Record<string, string> = {
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
+  'source-view': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   'download-html': '<path d="M5 3h10l4 4v14H5zM15 3v4h4m-9 4-2 2 2 2m4-4 2 2-2 2"/>',
   'download-markdown': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M7 16v-5l2 2 2-2v5m3-5v5m-2-2 2 2 2-2"/>',
@@ -101,6 +102,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private readonly localization = new Localization()
   private readonly editorNode: HTMLElement
+  private readonly sourceNode: HTMLTextAreaElement
   private readonly toolbar: HTMLElement
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
@@ -116,6 +118,8 @@ export class JigsawMdElement extends HTMLElement {
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
   private pendingValue = ''
+  private sourceView = false
+  private sourceInitial = ''
   private imageSelector: ImageSelector | null = null
   private generation = 0
   private reflectingLocale = false
@@ -137,6 +141,7 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span data-i18n="settings"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span data-i18n="markdownHelp"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="document-info">${icon('document-info')}<span data-i18n="documentInfo"></span></button>
+              <button type="button" role="menuitemcheckbox" aria-checked="false" tabindex="-1" data-source-view>${icon('source-view')}<span data-i18n="sourceView"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
@@ -180,9 +185,11 @@ export class JigsawMdElement extends HTMLElement {
         </div>
         <div class="editor" part="editor" contenteditable="true" role="textbox"
           aria-multiline="true" spellcheck="true"></div>
+        <textarea class="source-editor" part="source-editor" spellcheck="true" hidden></textarea>
         <p class="status" part="status" role="alert"></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
+    this.sourceNode = shadow.querySelector('.source-editor')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
@@ -250,11 +257,16 @@ export class JigsawMdElement extends HTMLElement {
     this.colorPreference.addEventListener('change', this.onColorPreferenceChange, { signal })
     this.updateTheme()
     this.editorNode.spellcheck = this.spellcheckValue
+    this.sourceNode.spellcheck = this.spellcheckValue
     this.engine = new EditorEngine(this.editorNode, () => {
       this.pendingValue = this.getMarkdown()
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, () => this.updateControls(), (feature) => this.disabledFeatures.has(feature))
     this.engine.setMarkdown(this.pendingValue)
+    if (this.sourceView) {
+      this.sourceNode.value = this.pendingValue
+      this.sourceInitial = this.engine.getMarkdown()
+    }
     this.linkDialog.connect(signal)
     this.imageDialog.connect(signal)
     this.settingsDialog.connect(signal)
@@ -310,6 +322,13 @@ export class JigsawMdElement extends HTMLElement {
     }, { signal })
     this.toolbar.addEventListener('click', (event) => {
       if ((event.target as Element).closest('.menu-trigger')) return
+      const sourceButton = (event.target as Element).closest<HTMLButtonElement>('button[data-source-view]')
+      if (sourceButton && !sourceButton.disabled) {
+        const entry = menus.find((item) => item.menu.contains(sourceButton))!
+        setMenu(entry, false)
+        this.setSourceView(!this.sourceView)
+        return
+      }
       const downloadButton = (event.target as Element).closest<HTMLButtonElement>('button[data-download]')
       if (downloadButton) {
         const format = downloadButton.dataset.download
@@ -325,7 +344,13 @@ export class JigsawMdElement extends HTMLElement {
         setMenu(entry, false, 'trigger')
         if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings, this.localization.availableLocales)
         else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
-        else if (dialogButton.dataset.dialogOpen === 'document-info') this.documentInfoDialog.open()
+        else if (dialogButton.dataset.dialogOpen === 'document-info') {
+          if (this.sourceView) {
+            const preview = this.ownerDocument.createElement('div')
+            preview.append(renderMarkdown(this.sourceNode.value))
+            this.documentInfoDialog.open(preview)
+          } else this.documentInfoDialog.open()
+        }
         else this.aboutDialog.open()
         return
       }
@@ -345,6 +370,11 @@ export class JigsawMdElement extends HTMLElement {
       }
       this.updateControls()
     }, { signal })
+    this.sourceNode.addEventListener('input', () => {
+      this.pendingValue = this.sourceNode.value
+      this.generation++
+      this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    }, { signal })
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
@@ -361,7 +391,7 @@ export class JigsawMdElement extends HTMLElement {
 
   disconnectedCallback(): void {
     if (!this.engine) return
-    this.pendingValue = this.engine.getMarkdown()
+    this.pendingValue = this.getMarkdown()
     this.generation++
     this.linkDialog.close()
     this.imageDialog.close()
@@ -428,9 +458,11 @@ export class JigsawMdElement extends HTMLElement {
     if (typeof markdown !== 'string') throw new TypeError('JigsawMD value must be a string.')
     if (markdown === this.getMarkdown()) return
     this.pendingValue = markdown
+    if (this.sourceView) this.sourceNode.value = markdown
     this.generation++
     this.linkDialog.close()
     this.engine?.setMarkdown(markdown)
+    if (this.sourceView) this.sourceInitial = this.engine?.getMarkdown() ?? markdown
     this.updateControls()
   }
 
@@ -480,6 +512,7 @@ export class JigsawMdElement extends HTMLElement {
     const locale = 'locale' in value ? canonicalLocale(value.locale) : this.localization.locale
     const localeChanged = locale !== this.localization.locale
     const disabled = 'disabledFeatures' in value ? new Set(value.disabledFeatures) : this.disabledFeatures
+    if (this.sourceView && disabled.size > 0) this.setSourceView(false)
     if (disabled.has('link') && !this.disabledFeatures.has('link')) this.linkDialog.close()
     if (disabled.has('image') && !this.disabledFeatures.has('image')) this.imageDialog.close()
     this.themeValue = value.theme ?? this.themeValue
@@ -487,6 +520,7 @@ export class JigsawMdElement extends HTMLElement {
     this.disabledFeatures = disabled
     this.localization.locale = locale
     this.editorNode.spellcheck = this.spellcheckValue
+    this.sourceNode.spellcheck = this.spellcheckValue
     if (this.isConnected) this.updateTheme()
     if (localeChanged) this.updateLocalization()
     else this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
@@ -514,7 +548,25 @@ export class JigsawMdElement extends HTMLElement {
     this.setAttribute('data-color-scheme', dark ? 'dark' : 'light')
   }
 
-  getMarkdown(): string { return this.engine?.getMarkdown() ?? this.pendingValue }
+  getMarkdown(): string { return this.sourceView ? this.sourceNode.value : this.engine?.getMarkdown() ?? this.pendingValue }
+
+  private setSourceView(enabled: boolean): void {
+    if (enabled === this.sourceView) return
+    if (enabled) {
+      this.sourceInitial = this.getMarkdown()
+      this.sourceNode.value = this.sourceInitial
+      this.linkDialog.close()
+      this.imageDialog.close()
+    } else if (this.engine && this.sourceNode.value !== this.sourceInitial) {
+      this.engine.applySource(this.sourceNode.value)
+    }
+    this.sourceView = enabled
+    this.editorNode.hidden = enabled
+    this.sourceNode.hidden = !enabled
+    this.pendingValue = this.getMarkdown()
+    this.updateControls()
+    ;(enabled ? this.sourceNode : this.editorNode).focus()
+  }
 
   private updateControls(): void {
     if (!this.engine) return
@@ -540,12 +592,16 @@ export class JigsawMdElement extends HTMLElement {
       if (!['undo', 'redo', 'submit'].includes(action)) {
         button.disabled ||= !this.engine.canPerform(action as EditorAction | 'link' | 'image')
       }
+      if (this.sourceView && action !== 'submit') button.disabled = true
     }
     const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
-    heading.disabled = this.engine.inTable() || !headingControls.some(({ action }) => this.engine!.canPerform(action))
+    heading.disabled = this.sourceView || this.engine.inTable() || !headingControls.some(({ action }) => this.engine!.canPerform(action))
     heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
     const table = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="table"]')!
-    table.disabled = this.disabledFeatures.has('table') && !this.engine.inTable()
+    table.disabled = this.sourceView || (this.disabledFeatures.has('table') && !this.engine.inTable())
+    const sourceButton = this.toolbar.querySelector<HTMLButtonElement>('[data-source-view]')!
+    sourceButton.disabled = !this.sourceView && this.disabledFeatures.size > 0
+    sourceButton.setAttribute('aria-checked', String(this.sourceView))
     for (const trigger of [heading, table]) {
       if (trigger.disabled) {
         trigger.setAttribute('aria-expanded', 'false')
@@ -630,6 +686,7 @@ export class JigsawMdElement extends HTMLElement {
       localizeTree(element, this.localization)
     }
     this.editorNode.setAttribute('aria-label', this.localization.text('markdownEditor'))
+    this.sourceNode.setAttribute('aria-label', this.localization.text('markdownSource'))
     this.updateTaskLabels()
     this.linkDialog.updateLocalization()
     this.imageDialog.updateLocalization()

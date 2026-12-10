@@ -100,8 +100,8 @@ export class DocumentInfoDialog {
     }, { signal })
   }
 
-  open(): void {
-    this.info = inspectDocument(this.editor)
+  open(root: HTMLElement = this.editor): void {
+    this.info = inspectDocument(root)
     this.updateLocalization()
     this.element.querySelector<HTMLElement>('.document-info-body')!.scrollTop = 0
     this.element.showModal()
