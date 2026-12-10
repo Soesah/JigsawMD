@@ -192,6 +192,8 @@ Superseded searches, closed dialogs, and disconnections invalidate pending looku
 
 ## Editing and Markdown
 
+**Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting within a block, but not separate blocks. Visual replacements are one undoable edit.
+
 The logo menu's **Markdown source** toggle switches between the rich-text editor and an editable Markdown textarea. While source mode is active, `value`, `getMarkdown()`, Save, and Markdown downloads use the raw, unsanitized source, and edits emit `input`. HTML downloads use the existing sanitizer. The textarea uses native undo/redo; returning to rich text applies source edits as one undoable change, sanitizes content, and normalizes supported Markdown. Formatting controls are unavailable in source mode. To respect editing restrictions, source mode is unavailable while any `disabledFeatures` are set; setting one while source mode is active returns to rich text.
 
 Before switching to rich text, the editor compares parsed document structure and warns if content or formatting cannot survive the conversion. Cancel to keep editing the original source. Markdown syntax changes alone, such as list marker normalization, do not require confirmation. If applying disabled features would force a lossy switch, the settings assignment throws instead; switch explicitly first.

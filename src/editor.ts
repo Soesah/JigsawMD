@@ -689,6 +689,63 @@ export class EditorEngine {
     return (cell?.closest('tr')?.cells.length ?? 0) > 1
   }
 
+  private textMatches(search: string): Range[] {
+    if (!search) return []
+    const groups = new Map<HTMLElement, Text[]>()
+    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text
+      const block = closest(node, blockSelector, this.root) ?? this.root
+      const nodes = groups.get(block) ?? []
+      nodes.push(node)
+      groups.set(block, nodes)
+    }
+    const ranges: Range[] = []
+    for (const nodes of groups.values()) {
+      const text = nodes.map((node) => node.data).join('')
+      let index = 0
+      while ((index = text.indexOf(search, index)) >= 0) {
+        let offset = 0
+        let start: [Text, number] | undefined
+        let end: [Text, number] | undefined
+        for (const node of nodes) {
+          if (!start && index < offset + node.length) start = [node, index - offset]
+          if (start && index + search.length <= offset + node.length) {
+            end = [node, index + search.length - offset]
+            break
+          }
+          offset += node.length
+        }
+        if (start && end) {
+          const range = document.createRange()
+          range.setStart(...start)
+          range.setEnd(...end)
+          ranges.push(range)
+        }
+        index += search.length
+      }
+    }
+    return ranges
+  }
+
+  findText(search: string, index: number): number {
+    const ranges = this.textMatches(search)
+    if (ranges.length) this.select(ranges[index % ranges.length])
+    return ranges.length
+  }
+
+  replaceAllText(search: string, replacement: string): number {
+    const ranges = this.textMatches(search)
+    if (!ranges.length) return 0
+    this.transact(() => {
+      for (const range of ranges.reverse()) {
+        range.deleteContents()
+        range.insertNode(document.createTextNode(replacement))
+      }
+    })
+    return ranges.length
+  }
+
   insertLink(url: string, text?: string): void {
     if (!safeUrl(url)) throw new LocalizedError('errorLinkUrl')
     this.transact((selected) => {

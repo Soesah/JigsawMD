@@ -5,6 +5,7 @@ import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
 import { DocumentInfoDialog } from './dialogs/document-info-dialog'
+import { FindDialog } from './dialogs/find-dialog'
 import { renderHtmlDocument, renderMarkdown, sourceWouldLoseContent } from './markdown'
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
@@ -83,6 +84,7 @@ const icons: Record<string, string> = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
   'source-view': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
+  'find-replace': '<circle cx="10" cy="10" r="6"/><path d="m14 14 6 6M7 10h6"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   'download-html': '<path d="M5 3h10l4 4v14H5zM15 3v4h4m-9 4-2 2 2 2m4-4 2 2-2 2"/>',
   'download-markdown': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M7 16v-5l2 2 2-2v5m3-5v5m-2-2 2 2 2-2"/>',
@@ -112,6 +114,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly aboutDialog: AboutDialog
   private readonly helpDialog: HelpDialog
   private readonly documentInfoDialog: DocumentInfoDialog
+  private readonly findDialog: FindDialog
   private themeValue: Theme = 'system'
   private spellcheckValue = true
   private disabledFeatures = new Set<EditorFeature>()
@@ -146,6 +149,7 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" role="menuitem" tabindex="-1" data-download="html">${icon('download-html')}<span data-i18n="downloadHtml"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-download="markdown">${icon('download-markdown')}<span data-i18n="downloadMarkdown"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="about">${icon('about')}<span data-i18n="about"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-dialog-open="find">${icon('find-replace')}<span data-i18n="findReplace"></span></button>
             </div>
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
@@ -218,6 +222,8 @@ export class JigsawMdElement extends HTMLElement {
     this.aboutDialog = new AboutDialog()
     this.helpDialog = new HelpDialog(icon, frontCrafterLogo)
     this.documentInfoDialog = new DocumentInfoDialog(this.editorNode, this.localization)
+    this.findDialog = new FindDialog(this.localization, (search, index) => this.findText(search, index),
+      (search, replacement) => this.replaceAllText(search, replacement))
     this.linkDialog = new LinkDialog(() => this.engine, this.localization)
     this.imageDialog = new ImageDialog({
       localization: this.localization,
@@ -236,7 +242,7 @@ export class JigsawMdElement extends HTMLElement {
       },
     })
     shadow.append(this.linkDialog.element, this.imageDialog.element, this.settingsDialog.element,
-      this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element)
+      this.helpDialog.element, this.documentInfoDialog.element, this.findDialog.element, this.aboutDialog.element)
     this.updateLocalization()
   }
 
@@ -285,6 +291,7 @@ export class JigsawMdElement extends HTMLElement {
     this.aboutDialog.connect(signal)
     this.helpDialog.connect(signal)
     this.documentInfoDialog.connect(signal)
+    this.findDialog.connect(signal)
     this.toolbar.addEventListener('pointerdown', (event) => {
       if ((event.target as Element).closest('button')) event.preventDefault()
     }, { signal })
@@ -359,6 +366,7 @@ export class JigsawMdElement extends HTMLElement {
         setMenu(entry, false, 'trigger')
         if (dialogButton.dataset.dialogOpen === 'settings') this.settingsDialog.open(this.settings, this.localization.availableLocales)
         else if (dialogButton.dataset.dialogOpen === 'help') this.helpDialog.open()
+        else if (dialogButton.dataset.dialogOpen === 'find') this.findDialog.open()
         else if (dialogButton.dataset.dialogOpen === 'document-info') {
           if (this.sourceView) {
             const preview = this.ownerDocument.createElement('div')
@@ -406,7 +414,7 @@ export class JigsawMdElement extends HTMLElement {
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
           !this.settingsDialog.element.open && !this.helpDialog.element.open &&
-          !this.documentInfoDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open) {
+          !this.documentInfoDialog.element.open && !this.findDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -423,6 +431,7 @@ export class JigsawMdElement extends HTMLElement {
     this.settingsDialog.close()
     this.helpDialog.close()
     this.documentInfoDialog.close()
+    this.findDialog.close()
     if (this.sourceWarning.open) this.sourceWarning.close()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
@@ -599,6 +608,32 @@ export class JigsawMdElement extends HTMLElement {
     ;(enabled ? this.sourceNode : this.editorNode).focus()
   }
 
+  private findText(search: string, index: number): number {
+    if (!search) return 0
+    if (!this.sourceView) return this.engine?.findText(search, index) ?? 0
+    const matches: number[] = []
+    let position = 0
+    while ((position = this.sourceNode.value.indexOf(search, position)) !== -1) {
+      matches.push(position)
+      position += search.length
+    }
+    if (matches.length) {
+      const start = matches[index % matches.length]
+      this.sourceNode.setSelectionRange(start, start + search.length)
+    }
+    return matches.length
+  }
+
+  private replaceAllText(search: string, replacement: string): number {
+    if (!search) return 0
+    if (!this.sourceView) return this.engine?.replaceAllText(search, replacement) ?? 0
+    const parts = this.sourceNode.value.split(search)
+    if (parts.length === 1) return 0
+    this.sourceNode.setRangeText(parts.join(replacement), 0, this.sourceNode.value.length, 'end')
+    this.sourceNode.dispatchEvent(new Event('input', { bubbles: true }))
+    return parts.length - 1
+  }
+
   private updateControls(): void {
     if (!this.engine) return
     this.updateTaskLabels()
@@ -710,7 +745,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.status, this.sourceWarning, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
@@ -722,6 +757,7 @@ export class JigsawMdElement extends HTMLElement {
     this.linkDialog.updateLocalization()
     this.imageDialog.updateLocalization()
     this.documentInfoDialog.updateLocalization()
+    this.findDialog.updateLocalization()
     this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateStatus()
   }

@@ -14,6 +14,7 @@ export class HelpDialog {
           { name: 'source-view', label: 'sourceView', description: 'helpSourceView' },
           { name: 'download-html', label: 'downloadHtml', description: 'helpDownloadHtml' },
           { name: 'download-markdown', label: 'downloadMarkdown', description: 'helpDownloadMarkdown' },
+          { name: 'find-replace', label: 'findReplace', description: 'helpFindReplace' },
         ],
       },
       {
