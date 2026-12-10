@@ -5,7 +5,7 @@ import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
 import { DocumentInfoDialog } from './dialogs/document-info-dialog'
-import { renderHtmlDocument, renderMarkdown } from './markdown'
+import { renderHtmlDocument, renderMarkdown, sourceWouldLoseContent } from './markdown'
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
@@ -103,6 +103,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly localization = new Localization()
   private readonly editorNode: HTMLElement
   private readonly sourceNode: HTMLTextAreaElement
+  private readonly sourceWarning: HTMLDialogElement
   private readonly toolbar: HTMLElement
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
@@ -186,10 +187,21 @@ export class JigsawMdElement extends HTMLElement {
         <div class="editor" part="editor" contenteditable="true" role="textbox"
           aria-multiline="true" spellcheck="true"></div>
         <textarea class="source-editor" part="source-editor" spellcheck="true" hidden></textarea>
+        <dialog class="source-warning" aria-labelledby="source-warning-title" aria-describedby="source-warning-description">
+          <form method="dialog">
+            <div class="dialog-header"><h3 id="source-warning-title" data-i18n="sourceWarningTitle"></h3></div>
+            <p id="source-warning-description" data-i18n="sourceWarningDescription"></p>
+            <div class="buttons">
+              <button type="button" data-source-cancel data-i18n="sourceWarningCancel"></button>
+              <button type="button" data-source-confirm data-i18n="sourceWarningConfirm"></button>
+            </div>
+          </form>
+        </dialog>
         <p class="status" part="status" role="alert"></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.sourceNode = shadow.querySelector('.source-editor')!
+    this.sourceWarning = shadow.querySelector('.source-warning')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
@@ -326,7 +338,10 @@ export class JigsawMdElement extends HTMLElement {
       if (sourceButton && !sourceButton.disabled) {
         const entry = menus.find((item) => item.menu.contains(sourceButton))!
         setMenu(entry, false)
-        this.setSourceView(!this.sourceView)
+        if (this.sourceView && sourceWouldLoseContent(this.sourceNode.value)) {
+          this.sourceWarning.showModal()
+          this.sourceWarning.querySelector<HTMLButtonElement>('[data-source-cancel]')!.focus()
+        } else this.setSourceView(!this.sourceView)
         return
       }
       const downloadButton = (event.target as Element).closest<HTMLButtonElement>('button[data-download]')
@@ -375,13 +390,23 @@ export class JigsawMdElement extends HTMLElement {
       this.generation++
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, { signal })
+    const closeSourceWarning = () => { this.sourceWarning.close(); this.sourceNode.focus() }
+    this.sourceWarning.querySelector('[data-source-cancel]')!.addEventListener('click', closeSourceWarning, { signal })
+    this.sourceWarning.querySelector('[data-source-confirm]')!.addEventListener('click', () => {
+      this.sourceWarning.close()
+      this.setSourceView(false)
+    }, { signal })
+    this.sourceWarning.addEventListener('cancel', (event) => {
+      event.preventDefault()
+      closeSourceWarning()
+    }, { signal })
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
           !this.settingsDialog.element.open && !this.helpDialog.element.open &&
-          !this.documentInfoDialog.element.open && !this.aboutDialog.element.open) {
+          !this.documentInfoDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -398,6 +423,7 @@ export class JigsawMdElement extends HTMLElement {
     this.settingsDialog.close()
     this.helpDialog.close()
     this.documentInfoDialog.close()
+    if (this.sourceWarning.open) this.sourceWarning.close()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
@@ -512,7 +538,12 @@ export class JigsawMdElement extends HTMLElement {
     const locale = 'locale' in value ? canonicalLocale(value.locale) : this.localization.locale
     const localeChanged = locale !== this.localization.locale
     const disabled = 'disabledFeatures' in value ? new Set(value.disabledFeatures) : this.disabledFeatures
-    if (this.sourceView && disabled.size > 0) this.setSourceView(false)
+    if (this.sourceView && disabled.size > 0) {
+      if (sourceWouldLoseContent(this.sourceNode.value)) {
+        throw new TypeError('Switch to the visual editor before disabling features.')
+      }
+      this.setSourceView(false)
+    }
     if (disabled.has('link') && !this.disabledFeatures.has('link')) this.linkDialog.close()
     if (disabled.has('image') && !this.disabledFeatures.has('image')) this.imageDialog.close()
     this.themeValue = value.theme ?? this.themeValue
@@ -679,7 +710,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.status, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.status, this.sourceWarning, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction

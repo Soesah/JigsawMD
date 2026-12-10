@@ -66,9 +66,32 @@ test('preserves rich undo on an unchanged round trip and sanitizes source on ret
   await toggleSource(page)
   await page.getByRole('textbox', { name: 'Markdown source editor' }).fill('[unsafe](javascript:alert(1))\n\n<script>alert(1)</script>')
   await toggleSource(page)
+  await page.getByRole('button', { name: 'Continue to visual editor' }).click()
   await expect(editor.locator('a')).toHaveCount(0)
   await expect(editor.locator('script')).toHaveCount(0)
   expect(await host.evaluate((element) => (element as JigsawMdElement).getMarkdown())).not.toContain('javascript:')
+})
+
+test('warns for lossy source but not Markdown syntax normalization', async ({ page }) => {
+  await page.goto('/')
+  await toggleSource(page)
+  const source = page.getByRole('textbox', { name: 'Markdown source editor' })
+  await source.fill('* one\n* two\n\n[link][ref]\n\n[ref]: https://example.test')
+  await toggleSource(page)
+  await expect(page.getByRole('dialog', { name: 'Content may be lost' })).toBeHidden()
+  await toggleSource(page)
+  const value = '# Heading\n\n<script>alert(1)</script>'
+  await source.fill(value)
+  await toggleSource(page)
+  const warning = page.getByRole('dialog', { name: 'Content may be lost' })
+  await expect(warning).toBeVisible()
+  await expect(warning.getByRole('button', { name: 'Keep editing source' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(source).toBeFocused()
+  await expect(source).toHaveValue(value)
+  await toggleSource(page)
+  await warning.getByRole('button', { name: 'Continue to visual editor' }).click()
+  await expect(page.getByRole('textbox', { name: 'Markdown editor' }).locator('h1')).toHaveText('Heading')
 })
 
 test('uses current source for document info and handles replacement and reconnection', async ({ page }) => {

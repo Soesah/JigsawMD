@@ -19,6 +19,63 @@ const htmlToMarkdown = unified()
   .use(remarkGfm)
   .use(remarkStringify, { bullet: '-', fences: true, listItemIndent: 'one' })
 
+type MarkdownNode = {
+  type: string
+  children?: MarkdownNode[]
+  value?: string
+  identifier?: string
+  url?: string
+  title?: string | null
+  alt?: string | null
+  depth?: number
+  ordered?: boolean
+  start?: number | null
+  checked?: boolean | null
+  align?: (string | null)[]
+  lang?: string | null
+  meta?: string | null
+}
+
+const markdownParser = unified().use(remarkParse).use(remarkGfm)
+
+function semanticMarkdown(markdown: string): string {
+  const tree = markdownParser.parse(markdown) as MarkdownNode
+  const definitions = new Map<string, MarkdownNode>()
+  for (const child of tree.children ?? []) {
+    if (child.type === 'definition' && child.identifier) definitions.set(child.identifier.toLowerCase(), child)
+  }
+  const normalize = (node: MarkdownNode): unknown => {
+    if (node.type === 'definition') return null
+    const ref = node.type === 'linkReference' || node.type === 'imageReference'
+      ? definitions.get(node.identifier?.toLowerCase() ?? '') : undefined
+    const type = ref ? (node.type === 'linkReference' ? 'link' : 'image') : node.type
+    const result: Record<string, unknown> = { type }
+    if (node.value !== undefined) result.value = node.value
+    if (type === 'heading') result.depth = node.depth
+    if (type === 'list') {
+      result.ordered = !!node.ordered
+      if (node.ordered) result.start = node.start ?? 1
+    }
+    if (type === 'listItem') result.checked = node.checked ?? null
+    if (type === 'table') result.align = node.align
+    if (type === 'code') { result.lang = node.lang ?? null; result.meta = node.meta ?? null }
+    if (type === 'link' || type === 'image') {
+      result.url = ref?.url ?? node.url
+      result.title = ref?.title || node.title || null
+      if (type === 'image') result.alt = node.alt ?? ''
+    }
+    if (node.children) result.children = node.children.map(normalize).filter(Boolean)
+    return result
+  }
+  return JSON.stringify(normalize(tree))
+}
+
+export function sourceWouldLoseContent(markdown: string): boolean {
+  const root = document.createElement('div')
+  root.append(renderMarkdown(markdown))
+  return semanticMarkdown(markdown) !== semanticMarkdown(serializeMarkdown(root))
+}
+
 const allowed = new Set([
   'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em',
   'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'table', 'thead',
