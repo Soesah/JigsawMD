@@ -2,6 +2,8 @@
 
 JigsawMD is a browser-only, framework-agnostic `<jigsaw-md>` web component for editing GitHub Flavored Markdown (GFM). It provides a rich-text editor with formatting, Markdown shortcuts, undo/redo, and optional host-provided link and image pickers.
 
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 ## Setup
 
 Once published, install the package with `npm install @soesah/jigsaw-md`, or install a built local checkout with `npm install /path/to/JigsawMD`. Then import it with an ES module bundler:

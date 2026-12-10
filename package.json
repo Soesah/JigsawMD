@@ -10,6 +10,7 @@
   "type": "module",
   "files": [
     "dist",
+    "CHANGELOG.md",
     "src/fonts/LICENCE.txt",
     "src/fonts/NOTICE.txt"
   ],
