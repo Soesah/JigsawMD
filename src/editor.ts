@@ -541,9 +541,9 @@ export class EditorEngine {
       const start = document.createTextNode('')
       const end = document.createTextNode('')
       const replacement = document.createDocumentFragment()
-      if (beforeMark.hasChildNodes()) replacement.append(beforeMark)
+      if (beforeMark.textContent) replacement.append(beforeMark)
       replacement.append(start, selected, end)
-      if (afterMark.hasChildNodes()) replacement.append(afterMark)
+      if (afterMark.textContent) replacement.append(afterMark)
       mark.replaceWith(replacement)
       const selectedRange = document.createRange()
       selectedRange.setStartAfter(start)
@@ -578,12 +578,28 @@ export class EditorEngine {
     return part
   }
 
+  private fullyMarked(range: Range, tag: string): boolean {
+    if (range.collapsed) return false
+    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT)
+    let found = false
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const text = node.textContent?.replaceAll('\u200b', '')
+      if (!text || !range.intersectsNode(node)) continue
+      if (range.startContainer === node && range.startOffset >= node.textContent!.length) continue
+      if (range.endContainer === node && range.endOffset === 0) continue
+      found = true
+      if (!closest(node, tag, this.root)) return false
+    }
+    return found
+  }
+
   private formatInline(range: Range, tag: string, removingOnly: boolean): void {
     if (range.collapsed) {
       this.toggleInline(range, tag)
       return
     }
-    if (removingOnly) {
+    if (removingOnly || this.fullyMarked(range, tag)) {
       const marks = [...this.root.querySelectorAll<HTMLElement>(tag)]
         .filter((mark) => range.intersectsNode(mark))
       for (const mark of marks.reverse()) this.toggleInline(this.rangeInBlock(range, mark), tag)
@@ -672,6 +688,7 @@ export class EditorEngine {
     } as Partial<Record<EditorAction, string>>)[action]
     if (!tag) return false
     if (closest(node, tag, this.root)) return true
+    if (range && inlineTags[action] && this.fullyMarked(range, tag)) return true
     return !!range && !range.collapsed && /^h[1-4]$/.test(action) &&
       this.textBlocks(range)[0]?.localName === tag
   }
