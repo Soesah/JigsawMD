@@ -205,6 +205,9 @@ export class JigsawMdElement extends HTMLElement {
   private readonly sourceWarning: HTMLDialogElement
   private tableGrid: TableGrid | null = null
   private readonly toolbar: HTMLElement
+  private readonly codeLanguageBar: HTMLElement
+  private readonly codeLanguageInput: HTMLInputElement
+  private readonly codeLanguageError: HTMLElement
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
   private readonly imageDialog: ImageDialog
@@ -296,6 +299,12 @@ export class JigsawMdElement extends HTMLElement {
           </div>
           <button type="button" class="submit" data-action="submit" data-i18n="save" data-i18n-title="save"></button>
         </div>
+        <div class="code-language" hidden>
+          <label for="code-language-input" data-i18n="codeLanguage"></label>
+          <input id="code-language-input" type="text" list="code-language-list" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">
+          <datalist id="code-language-list">${['bash', 'c', 'cpp', 'csharp', 'css', 'diff', 'go', 'html', 'java', 'javascript', 'js', 'json', 'kotlin', 'markdown', 'php', 'python', 'ruby', 'rust', 'shell', 'sql', 'swift', 'ts', 'typescript', 'xml', 'yaml'].map((name) => `<option value="${name}"></option>`).join('')}</datalist>
+          <p class="code-language-error" role="alert"></p>
+        </div>
         <div class="editor" part="editor" contenteditable="true" role="textbox"
           aria-multiline="true" spellcheck="true"></div>
         <textarea class="source-editor" part="source-editor" spellcheck="true" hidden></textarea>
@@ -315,6 +324,9 @@ export class JigsawMdElement extends HTMLElement {
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
     this.toolbar = shadow.querySelector('.toolbar')!
+    this.codeLanguageBar = shadow.querySelector('.code-language')!
+    this.codeLanguageInput = shadow.querySelector('#code-language-input')!
+    this.codeLanguageError = shadow.querySelector('.code-language-error')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
       if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
@@ -394,6 +406,15 @@ export class JigsawMdElement extends HTMLElement {
       this.sourceInitial = this.engine.getMarkdown()
     }
     this.linkDialog.connect(signal)
+    this.codeLanguageInput.addEventListener('input', () => this.applyCodeLanguage(), { signal })
+    this.codeLanguageInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      this.engine?.captureInsertionRange()
+      this.editorNode.focus()
+    }, { signal })
+    this.codeLanguageInput.addEventListener('blur', () => queueMicrotask(() => this.updateCodeLanguage()), { signal })
     this.imageDialog.connect(signal)
     this.settingsDialog.connect(signal)
     this.aboutDialog.connect(signal)
@@ -901,6 +922,34 @@ export class JigsawMdElement extends HTMLElement {
       }
     }
     this.imageDialog.updateControls()
+    this.updateCodeLanguage()
+  }
+
+  private updateCodeLanguage(): void {
+    const bar = this.codeLanguageBar
+    const language = !this.sourceView && this.engine ? this.engine.codeLanguage() : null
+    if (language === null) {
+      if (!bar.hidden && !this.codeLanguageInput.matches(':focus')) bar.hidden = true
+      return
+    }
+    bar.hidden = false
+    this.codeLanguageInput.disabled = this.disabledFeatures.has('code-block')
+    if (!this.codeLanguageInput.matches(':focus')) {
+      this.codeLanguageInput.value = language
+      this.codeLanguageError.textContent = ''
+    }
+  }
+
+  private applyCodeLanguage(): void {
+    if (!this.engine) return
+    try {
+      this.engine.setCodeLanguage(this.codeLanguageInput.value)
+      this.codeLanguageInput.removeAttribute('aria-invalid')
+      this.codeLanguageError.textContent = ''
+    } catch (error) {
+      this.codeLanguageInput.setAttribute('aria-invalid', 'true')
+      this.codeLanguageError.textContent = this.localization.error(error as Error)
+    }
   }
 
   private submit(): void {
@@ -995,12 +1044,14 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.codeLanguageBar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
       localizeTree(element, this.localization)
     }
+    this.codeLanguageError.textContent = ''
+    this.codeLanguageInput.removeAttribute('aria-invalid')
     this.editorNode.setAttribute('aria-label', this.localization.text('markdownEditor'))
     this.sourceNode.setAttribute('aria-label', this.localization.text('markdownSource'))
     this.updateTaskLabels()

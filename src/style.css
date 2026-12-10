@@ -121,6 +121,11 @@ input:focus-visible, select:focus-visible, .editor:focus-visible, .source-editor
 .submit:disabled, dialog .buttons button[type="submit"]:disabled, dialog .buttons button.primary:disabled {
   color: var(--confirm-text); background: var(--confirm-disabled); border-color: var(--confirm-disabled); opacity: 1;
 }
+.code-language { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif; color: var(--foreground); }
+.code-language[hidden] { display: none; }
+.code-language input { width: 12rem; max-width: 100%; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--input-foreground); background: var(--input-background); color-scheme: light; font: inherit; }
+.code-language-error { flex-basis: 100%; margin: 0; color: var(--error); }
+.code-language-error:empty { display: none; }
 .editor {
   min-height: 220px;
   padding: 16px;

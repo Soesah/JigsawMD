@@ -676,6 +676,24 @@ export class EditorEngine {
       this.textBlocks(range)[0]?.localName === tag
   }
 
+  codeLanguage(): string | null {
+    const code = closest(this.savedRange?.startContainer ?? null, 'pre', this.root)?.querySelector('code')
+    if (!code) return null
+    return [...code.classList].find((item) => /^language-[\w+-]+$/.test(item))?.slice('language-'.length) ?? ''
+  }
+
+  setCodeLanguage(language: string): void {
+    const value = language.trim()
+    if (this.disabled('code-block')) throw new LocalizedError('errorCodeDisabled')
+    if (value && !/^[\w+-]+$/.test(value)) throw new LocalizedError('errorCodeLanguage')
+    const code = closest(this.savedRange?.startContainer ?? null, 'pre', this.root)?.querySelector('code')
+    if (!code) return
+    for (const name of [...code.classList]) if (name.startsWith('language-')) code.classList.remove(name)
+    if (value) code.classList.add(`language-${value}`)
+    if (!code.classList.length) code.removeAttribute('class')
+    this.commit(false)
+  }
+
   inTable(): boolean {
     return !!closest(this.savedRange?.startContainer ?? null, 'td,th', this.root)
   }
