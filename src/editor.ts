@@ -1,4 +1,4 @@
-import { cleanHtml, renderMarkdown, safeUrl, serializeMarkdown } from './markdown'
+import { cleanHtml, renderMarkdown, safeUrl, serializeMarkdown, type ImageLayout } from './markdown'
 import { LocalizedError } from './i18n'
 import { actionFeature, type EditorFeature } from './settings'
 
@@ -834,7 +834,7 @@ export class EditorEngine {
     return null
   }
 
-  insertImage(url: string, alt: string, range: Range): void {
+  insertImage(url: string, alt: string, range: Range, layout: ImageLayout = {}): void {
     if (!safeUrl(url, true)) throw new LocalizedError('errorImageUrl')
     if (!this.root.contains(range.commonAncestorContainer)) throw new LocalizedError('errorImagePosition')
     if (this.disabled('image')) {
@@ -849,6 +849,9 @@ export class EditorEngine {
       const image = document.createElement('img')
       image.setAttribute('src', url.trim())
       image.setAttribute('alt', alt)
+      if (layout.width) image.setAttribute('width', String(layout.width))
+      if (layout.height) image.setAttribute('height', String(layout.height))
+      if (layout.align) image.setAttribute('align', layout.align)
       selection.deleteContents()
       selection.insertNode(image)
       selection.setStartAfter(image)

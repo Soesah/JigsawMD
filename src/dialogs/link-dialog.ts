@@ -1,7 +1,7 @@
 import type { EditorEngine } from '../editor'
 import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
-import { Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
+import { localizeTree, Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
 
 export type CustomLink = { text: string; url: string }
 export type LinkDialogOpenDetail = {
@@ -55,7 +55,7 @@ export class LinkDialog {
         <input id="link-url" type="text" autocomplete="url" dir="ltr" required>
         <p class="error" role="alert"></p>
         <div class="buttons">
-          <button type="submit" data-i18n="applyLink"></button>
+          <button type="submit" data-dialog="submit" data-i18n="insertLinkAction"></button>
           <button type="button" data-dialog="remove" data-i18n="removeLink"></button>
         </div>
       </form>`
@@ -139,6 +139,9 @@ export class LinkDialog {
     this.text.value = engine.linkText()
     this.error.clear()
     this.remove.disabled = !this.url.value
+    const submit = this.element.querySelector<HTMLElement>('[data-dialog="submit"]')!
+    submit.setAttribute('data-i18n', this.url.value ? 'editLinkAction' : 'insertLinkAction')
+    localizeTree(submit, this.localization)
     const session = {}
     this.session = session
     this.searchRequest = null

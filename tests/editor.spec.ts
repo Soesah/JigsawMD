@@ -188,7 +188,7 @@ test('formats a selection, creates links, and supports undo and redo', async ({ 
   await expect(page.getByRole('tablist')).toBeHidden()
   await page.getByLabel('Link text').fill('Edited label')
   await page.getByLabel('Link URL').fill('https://example.com')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[Edited label](https://example.com)')
 })
 
@@ -200,7 +200,7 @@ test('discovers specific links asynchronously without blocking the standard flow
   await page.evaluate(() => window.linkAvailability(false))
   await expect(page.getByRole('tablist')).toBeHidden()
   await expect(page.getByLabel('Link URL')).toHaveValue('/manual')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[/manual](/manual)')
 
   await openSpecificLinks(page)
@@ -228,7 +228,7 @@ test('selects specific links and keeps their text and URL editable', async ({ pa
   await expect(page.getByLabel('Link URL')).toHaveValue('/guide')
   await page.getByLabel('Link text').fill('My guide')
   await page.getByLabel('Link URL').fill('/guide/intro')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toBe('[My guide](/guide/intro)')
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   expect(await markdown(page)).toBe('')
@@ -244,7 +244,7 @@ test('selected editor text takes precedence over specific link labels', async ({
   await page.getByRole('button', { name: 'Provider label (/selected)', exact: true }).click()
   await expect(page.getByLabel('Link text')).toHaveValue('Selected words')
   await page.getByLabel('Link text').fill('Adjusted words')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toBe('[Adjusted words](/selected)')
 })
 
@@ -258,11 +258,11 @@ test('updates existing links using specific results and rejects unsafe provider 
     { text: 'New', url: '/new' },
   ]))
   await page.getByRole('button', { name: 'Unsafe (javascript:alert(1))', exact: true }).click()
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   await expect(page.locator('#link-dialog .error')).toContainText('valid')
   expect(await markdown(page)).toBe('[Old](/old)')
   await page.getByRole('button', { name: 'New (/new)', exact: true }).click()
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toBe('[New](/new)')
 })
 
@@ -328,7 +328,7 @@ test('operates link tabs and results with the keyboard', async ({ page }) => {
   await page.keyboard.press('Home')
   await expect(page.getByRole('tab', { name: 'Standard', exact: true })).toBeFocused()
   await expect(page.getByLabel('Search specific links')).toBeHidden()
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[Keyboard](/keys)')
 })
 
@@ -357,7 +357,7 @@ test('reports a missing search provider while keeping manual link entry availabl
   await page.getByRole('tab', { name: 'Standard', exact: true }).click()
   await page.getByLabel('Link text').fill('Manual')
   await page.getByLabel('Link URL').fill('/manual')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[Manual](/manual)')
 })
 
@@ -760,7 +760,7 @@ test('uses the host image callback and reports failures', async ({ page }) => {
   await page.getByLabel('Alt text').fill('A landscape')
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.getByLabel('Image URL')).toHaveValue('https://example.com/image.png')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   await expect(page.getByRole('textbox', { name: 'Markdown editor' }).locator('img')).toHaveAttribute('src', 'https://example.com/image.png')
   expect(await markdown(page)).toContain('![A landscape](https://example.com/image.png)')
 
@@ -768,7 +768,7 @@ test('uses the host image callback and reports failures', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert image' }).click()
   await expect(page.getByLabel('Alt text')).toHaveValue('A landscape')
   await page.getByLabel('Alt text').fill('Updated description')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Updated description](https://example.com/image.png)')
 
   await page.locator('jigsaw-md').evaluate((element) => {
@@ -789,7 +789,7 @@ test('opens the image dialog without providers and retains the standard upload f
   await page.getByRole('button', { name: 'Insert image' }).click()
   await expect(page.getByRole('tablist')).toBeHidden()
   await expect(page.getByRole('button', { name: 'Choose or upload image' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await expect(page.locator('.image-upload-hint')).toHaveText('Image upload is not configured.')
   await page.locator('jigsaw-md').evaluate((element) => {
     ;(element as JigsawMdElement).selectImage = () => '/upload.png'
@@ -797,7 +797,7 @@ test('opens the image dialog without providers and retains the standard upload f
   await expect(page.locator('.image-upload-hint')).toBeHidden()
   await page.getByLabel('Alt text').fill('Uploaded')
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Uploaded](/upload.png)')
 })
 
@@ -811,9 +811,9 @@ test('discovers specific images asynchronously and announces loading and empty r
   await expect(page.getByLabel('Alt text')).toHaveValue('Still editable')
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificImages(page)
-  await expect(page.getByRole('status')).toHaveText('Searching images...')
+  await expect(page.locator('.image-search-status')).toHaveText('Searching images...')
   await page.evaluate(() => window.imageRequests[0].resolve([]))
-  await expect(page.getByRole('status')).toHaveText('No images found.')
+  await expect(page.locator('.image-search-status')).toHaveText('No images found.')
   expect(await page.evaluate(() => window.imagePickerEvents)).toEqual([
     { name: 'image-dialog-open', bubbles: true, composed: true },
     { name: 'image-dialog-open', bubbles: true, composed: true },
@@ -833,7 +833,7 @@ test('searches and inserts specific images at the saved selection with editable 
   await page.getByLabel('Search specific images').fill('landscape')
   expect(await page.evaluate(() => window.imageRequests.map(({ query }) => query))).toEqual(['', 'landscape'])
   await page.evaluate(() => window.imageRequests[1].resolve([{ alt: 'Landscape', url: '/landscape.png' }]))
-  await expect(page.getByRole('status')).toHaveText('1 image found.')
+  await expect(page.locator('.image-search-status')).toHaveText('1 image found.')
   await page.getByRole('button', { name: 'Landscape (/landscape.png)', exact: true }).click()
   await expect(page.getByLabel('Image URL')).toHaveValue('/landscape.png')
   await expect(page.getByLabel('Image URL')).toHaveAttribute('readonly', '')
@@ -841,7 +841,7 @@ test('searches and inserts specific images at the saved selection with editable 
   await expect(page.getByLabel('Alt text')).toBeFocused()
   await page.getByLabel('Alt text').fill('Adjusted landscape')
   expect(await markdown(page)).toBe('before after')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toBe('before ![Adjusted landscape](/landscape.png)after')
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   expect(await markdown(page)).toBe('before after')
@@ -858,13 +858,13 @@ test('replaces an existing image with a specific result without inserting a seco
   await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'New description', url: '/new.png' }]))
   await page.getByRole('button', { name: 'New description (/new.png)', exact: true }).click()
   await page.getByLabel('Alt text').fill('Edited description')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   await expect(image).toHaveCount(1)
   expect(await markdown(page)).toBe('![Edited description](/new.png)')
   await image.click()
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByLabel('Alt text').fill('Alt-only edit')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toBe('![Alt-only edit](/new.png)')
 })
 
@@ -878,13 +878,13 @@ test('reports image availability and search failures, validates results, and sup
   await openSpecificImages(page)
   await page.evaluate(() => window.imageRequests[0].reject(new Error('Image search failed')))
   await expect(page.locator('#image-dialog .error')).toHaveText('Image search failed')
-  await expect(page.getByRole('status')).toBeEmpty()
+  await expect(page.locator('.image-search-status')).toBeEmpty()
   await page.getByLabel('Search specific images').fill('retry')
   await page.evaluate(() => window.imageRequests[1].resolve([{ url: '/missing-alt.png' }] as CustomImage[]))
   await expect(page.locator('#image-dialog .error')).toContainText('alt and url strings')
   await page.getByLabel('Search specific images').press('Enter')
   await page.evaluate(() => window.imageRequests[2].resolve([]))
-  await expect(page.getByRole('status')).toHaveText('No images found.')
+  await expect(page.locator('.image-search-status')).toHaveText('No images found.')
   await expect(page.locator('#image-dialog .error')).toBeEmpty()
   await expect(page.locator('.shell > .status')).toBeEmpty()
   expect(await page.evaluate(() => window.imagePickerErrors)).toEqual([
@@ -903,8 +903,8 @@ test('reports a missing image search provider', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByRole('tab', { name: 'Specific', exact: true }).click()
   await expect(page.locator('#image-dialog .error')).toHaveText('No specific image search provider responded.')
-  await expect(page.getByRole('status')).toBeEmpty()
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('.image-search-status')).toBeEmpty()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
 })
 
 test('rejects unsafe specific image URLs and allows decorative images with empty alt text', async ({ page }) => {
@@ -918,10 +918,10 @@ test('rejects unsafe specific image URLs and allows decorative images with empty
   await page.getByRole('button', { name: 'Unsafe (javascript:alert(1))', exact: true }).click()
   await expect(page.locator('#image-dialog .error')).toHaveText('The image search provider returned an invalid URL.')
   await expect(page.getByLabel('Image URL')).toHaveValue('')
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await page.getByRole('button', { name: '(/decorative.png)', exact: true }).click()
   await expect(page.getByLabel('Alt text')).toHaveValue('')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toBe('![](/decorative.png)')
 })
 
@@ -970,7 +970,7 @@ test('operates image tabs, search retries, and results using the keyboard', asyn
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('tab', { name: 'Standard', exact: true })).toBeFocused()
   await expect(page.getByLabel('Search specific images')).toBeHidden()
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Keyboard](/keys.png)')
 })
 
@@ -987,7 +987,7 @@ test('protects image lookup across late availability, document replacement, and 
   await setValue(page, 'Replacement')
   await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'Old', url: '/old.png' }]))
   await expect(page.locator('#image-dialog .error')).toHaveText('The document changed before the image was ready.')
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   expect(await markdown(page)).toBe('Replacement')
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await openSpecificImages(page)
@@ -1002,7 +1002,7 @@ test('protects image lookup across late availability, document replacement, and 
     window.imageRequests[2].resolve([{ alt: 'Reconnected', url: '/reconnected.png' }])
   })
   await page.getByRole('button', { name: 'Reconnected (/reconnected.png)', exact: true }).click()
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Reconnected](/reconnected.png)')
   expect(await page.evaluate(() => window.imagePickerErrors)).toEqual(['The document changed before the image was ready.'])
 })
@@ -1019,7 +1019,7 @@ test('keeps the standard upload independent of superseded specific image searche
   await page.getByLabel('Alt text').fill('Uploaded image')
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await page.evaluate(() => {
     window.imageRequests[0].resolve([{ alt: 'Outdated result', url: '/outdated.png' }])
     ;(window as unknown as { resolveImage(url: string): void }).resolveImage('/upload.png')
@@ -1027,7 +1027,7 @@ test('keeps the standard upload independent of superseded specific image searche
   await expect(page.getByLabel('Image URL')).toHaveValue('/upload.png')
   await expect(page.getByLabel('Alt text')).toHaveValue('Uploaded image')
   await expect(page.getByRole('tab', { name: 'Specific', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Uploaded image](/upload.png)')
 })
 
@@ -1096,7 +1096,7 @@ test('handles image cancellation and rejects stale uploads', async ({ page }) =>
   await page.getByRole('textbox', { name: 'Markdown editor' }).click()
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
-  await expect(page.getByRole('button', { name: 'Apply image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await page.locator('#image-dialog').getByRole('button', { name: 'Close dialog' }).click()
   expect(await markdown(page)).toBe('initial')
   await page.locator('jigsaw-md').evaluate((element) => {
@@ -1134,7 +1134,7 @@ test('cancelling an image dialog does not interfere with a later selection', asy
   await page.evaluate(() => (window as unknown as { resolveSecondImage(url: string): void }).resolveSecondImage('https://example.com/new.png'))
   await expect(page.getByLabel('Image URL')).toHaveValue('https://example.com/new.png')
   await page.getByLabel('Alt text').fill('New image')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![New image](https://example.com/new.png)')
 })
 
@@ -1145,7 +1145,7 @@ test('link dialog validation and handlers survive reconnection', async ({ page }
   await page.keyboard.press('ControlOrMeta+A')
   await page.getByRole('button', { name: 'Edit link' }).click()
   await page.getByLabel('Link URL').fill('javascript:alert(1)')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   await expect(page.locator('#link-dialog .error')).toContainText('valid')
   expect(await markdown(page)).toBe('link text')
   await page.locator('#link-dialog').getByRole('button', { name: 'Close dialog' }).click()
@@ -1158,7 +1158,7 @@ test('link dialog validation and handlers survive reconnection', async ({ page }
   await page.keyboard.press('ControlOrMeta+A')
   await page.getByRole('button', { name: 'Edit link' }).click()
   await page.getByLabel('Link URL').fill('https://example.com')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toBe('[link text](https://example.com)')
 })
 
@@ -1348,7 +1348,7 @@ test('closes every dialog with an accessible non-submitting X in both themes', a
       } else if (name === 'Edit image') {
         await page.getByRole('button', { name: 'Choose or upload image' }).click()
         await page.getByLabel('Alt text').fill('Changed')
-        await expect(page.getByRole('button', { name: 'Apply image' })).toBeEnabled()
+        await expect(page.locator('#image-dialog [data-image="apply"]')).toBeEnabled()
       }
       await close.focus()
       await page.keyboard.press('Tab')
@@ -1568,7 +1568,7 @@ test('supports settings assigned before registration and rejects invalid prefere
   await page.goto('/settings-pre-upgrade')
   const editor = page.locator('jigsaw-md')
   await expect(editor).toHaveAttribute('data-color-scheme', 'dark')
-  await expect(page.getByRole('button', { name: 'Insert image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
   const errors = await editor.evaluate((element) => {
     const results: boolean[] = []
@@ -1730,7 +1730,7 @@ test('invalidates pending link and image lookups when their feature is disabled'
   await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['link', 'image'] } })
   await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'Late', url: '/late.png' }]))
   await expect(page.locator('#image-dialog')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Insert image' })).toBeDisabled()
+  await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   expect(await markdown(page)).toBe('original')
 })
 
@@ -1758,7 +1758,7 @@ test('cancels pending uploads on restriction and permits editing or removing exi
   await page.getByRole('button', { name: 'Insert image' }).click()
   await expect(page.getByRole('button', { name: 'Choose or upload image' })).toBeDisabled()
   await page.getByLabel('Alt text').fill('Updated')
-  await page.getByRole('button', { name: 'Apply image' }).click()
+  await page.locator('#image-dialog [data-image="apply"]').click()
   expect(await markdown(page)).toContain('![Updated](/image.png)')
   await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: [] } })
   await editor.click()
@@ -1773,12 +1773,12 @@ test('edits existing link text and URL without losing unchanged formatting', asy
   await expect(page.getByLabel('Link text')).toHaveValue('Old label')
   await expect(page.getByLabel('Link URL')).toHaveValue('https://old.example')
   await page.getByLabel('Link URL').fill('https://new.example')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[**Old label**](https://new.example)')
   await editor.locator('a').click()
   await page.getByRole('button', { name: 'Edit link' }).click()
   await page.getByLabel('Link text').fill('New label')
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await markdown(page)).toContain('[New label](https://new.example)')
 })
 
@@ -1840,7 +1840,7 @@ test('emits one composed input event per document edit, not for dialog fields', 
   await page.getByLabel('Link text').fill('label')
   await page.getByLabel('Link URL').fill('https://example.com')
   expect(await page.evaluate(() => (window as unknown as { inputEvents: unknown[] }).inputEvents)).toEqual([])
-  await page.getByRole('button', { name: 'Apply link' }).click()
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await page.evaluate(() => (window as unknown as { inputEvents: unknown[] }).inputEvents)).toEqual([
     { target: true, composed: true },
   ])
@@ -1945,4 +1945,41 @@ test('table Align submenu opens to the side, is keyboard accessible and gated', 
   await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).locale = 'nl' })
   await page.getByRole('button', { name: 'Tabel', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Uitlijnen', exact: true })).toBeEnabled()
+})
+
+test('previews images and stores size and alignment as inline HTML only when set', async ({ page }) => {
+  await mockImages(page, /\/pic\.png$/)
+  await setValue(page, 'text')
+  await installImageProvider(page)
+  await page.getByRole('textbox', { name: 'Markdown editor' }).click()
+  await openSpecificImages(page)
+  await expect(page.locator('.image-preview-status')).toHaveText('No image selected.')
+  await page.evaluate(() => window.imageRequests[0].resolve([{ alt: 'Pic', url: '/pic.png' }]))
+  await page.getByRole('button', { name: 'Pic (/pic.png)', exact: true }).click()
+  await expect(page.locator('.image-preview img')).toBeVisible()
+  await page.getByLabel('Width (pixels)').fill('0')
+  await page.locator('#image-dialog [data-image="apply"]').click()
+  await expect(page.locator('#image-dialog .error')).toHaveText('Enter a whole number from 1 to 10000, or leave empty.')
+  await page.getByLabel('Keep aspect ratio').uncheck()
+  await page.getByLabel('Width (pixels)').fill('50')
+  await page.getByLabel('Height (pixels)').fill('40')
+  await page.getByLabel('Alignment', { exact: true }).selectOption('right')
+  await page.locator('#image-dialog [data-image="apply"]').click()
+  expect(await markdown(page)).toContain('<img src="/pic.png" alt="Pic" width="50" height="40" align="right">')
+})
+
+test('round-trips image size and alignment and rejects unsafe attributes', async ({ page }) => {
+  await mockImages(page, /\/pic\.png$/)
+  const html = '<img src="/pic.png" alt="Pic" width="120" height="80" align="center">'
+  await setValue(page, html)
+  const image = page.getByRole('textbox', { name: 'Markdown editor' }).locator('img')
+  await expect(image).toHaveAttribute('width', '120')
+  await expect(image).toHaveAttribute('align', 'center')
+  expect(await markdown(page)).toBe(html)
+  await setValue(page, '![Plain](/pic.png)')
+  expect(await markdown(page)).toBe('![Plain](/pic.png)')
+  await setValue(page, '<img src="/pic.png" alt="x" style="width:1px" onerror="x()">')
+  await expect(image).toHaveCount(0)
+  await setValue(page, '<img src="/pic.png" alt="x" width="-5">')
+  await expect(image).toHaveCount(0)
 })

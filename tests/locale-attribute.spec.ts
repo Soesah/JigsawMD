@@ -77,7 +77,7 @@ test('updates and removes locale attributes without losing an open dialog or edi
   expect(await host.evaluate((element) => (element as JigsawMdElement).locale)).toBe('en')
   expect(await page.evaluate(() => (window as unknown as { attributeEvents(): unknown }).attributeEvents()))
     .toEqual({ inputs: 0, settings: 0 })
-  await host.getByRole('button', { name: 'Apply link' }).click()
+  await host.locator('#link-dialog [data-dialog="submit"]').click()
   expect(await host.evaluate((element) => (element as JigsawMdElement).getMarkdown())).toBe('[Adjusted](/target)')
   await host.getByRole('button', { name: 'Undo' }).click()
   expect(await host.evaluate((element) => (element as JigsawMdElement).getMarkdown())).toBe('Hello!')

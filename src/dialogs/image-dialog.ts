@@ -1,8 +1,8 @@
 import type { EditorEngine } from '../editor'
-import { safeUrl } from '../markdown'
+import { imageLayout, parseImageDimension, safeUrl, type ImageAlignment, type ImageLayout } from '../markdown'
 import { closeButton } from './close-button'
 import { requestResponse } from './request-response'
-import { Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
+import { localizeTree, Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
 
 export type ImageSelector = () => string | null | Promise<string | null>
 export type CustomImage = { alt: string; url: string }
@@ -40,6 +40,13 @@ export class ImageDialog {
   private readonly searchStatus: MessageSlot
   private readonly results: HTMLElement
   private readonly uploadHint: HTMLElement
+  private readonly preview: HTMLImageElement
+  private readonly previewStatus: MessageSlot
+  private readonly width: HTMLInputElement
+  private readonly height: HTMLInputElement
+  private readonly ratio: HTMLInputElement
+  private readonly align: HTMLSelectElement
+  private naturalRatio = 0
   private range: Range | null = null
   private generation = 0
   private originalUrl = ''
@@ -51,7 +58,7 @@ export class ImageDialog {
     this.element.id = 'image-dialog'
     this.element.setAttribute('aria-labelledby', 'image-title')
     this.element.innerHTML = `
-      <form>
+      <form novalidate>
         <div class="dialog-header"><h3 id="image-title" data-i18n="editImage"></h3>${closeButton()}</div>
         <div class="image-tabs" role="tablist" data-i18n-aria="imageSource" hidden>
           <button type="button" id="image-standard-tab" role="tab" aria-selected="true"
@@ -69,13 +76,31 @@ export class ImageDialog {
           <p class="image-search-status" role="status"></p>
           <ul class="image-results" data-i18n-aria="foundImages"></ul>
         </div>
+        <div class="image-preview">
+          <img data-i18n-alt="imagePreview" hidden>
+          <p class="image-preview-status" role="status"></p>
+        </div>
         <label for="image-alt" data-i18n="altText"></label>
         <input id="image-alt" type="text">
         <label for="image-url" data-i18n="imageUrl"></label>
         <input id="image-url" type="text" dir="ltr" readonly>
+        <div class="image-size-row">
+          <div><label for="image-width" data-i18n="imageWidth"></label>
+            <input id="image-width" type="number" min="1" max="10000" step="1" inputmode="numeric" dir="ltr"></div>
+          <div><label for="image-height" data-i18n="imageHeight"></label>
+            <input id="image-height" type="number" min="1" max="10000" step="1" inputmode="numeric" dir="ltr"></div>
+        </div>
+        <label class="checkbox-label"><input id="image-ratio" type="checkbox" checked><span data-i18n="keepAspectRatio"></span></label>
+        <label for="image-align" data-i18n="imageAlign"></label>
+        <select id="image-align">
+          <option value="" data-i18n="imageAlignDefault"></option>
+          <option value="left" data-i18n="imageAlignLeft"></option>
+          <option value="center" data-i18n="imageAlignCenter"></option>
+          <option value="right" data-i18n="imageAlignRight"></option>
+        </select>
         <p class="error" role="alert"></p>
         <div class="buttons">
-          <button type="submit" data-image="apply" data-i18n="applyImage"></button>
+          <button type="submit" data-image="apply" data-i18n="insertImageAction"></button>
         </div>
       </form>`
     this.url = this.element.querySelector('#image-url')!
@@ -91,6 +116,12 @@ export class ImageDialog {
     this.searchStatus = new MessageSlot(this.element.querySelector('.image-search-status')!, options.localization)
     this.results = this.element.querySelector('.image-results')!
     this.uploadHint = this.element.querySelector('.image-upload-hint')!
+    this.preview = this.element.querySelector('.image-preview img')!
+    this.previewStatus = new MessageSlot(this.element.querySelector('.image-preview-status')!, options.localization)
+    this.width = this.element.querySelector('#image-width')!
+    this.height = this.element.querySelector('#image-height')!
+    this.ratio = this.element.querySelector('#image-ratio')!
+    this.align = this.element.querySelector('#image-align')!
   }
 
   get pending(): boolean { return this.request !== null }
@@ -121,6 +152,18 @@ export class ImageDialog {
         this.tabButtons[next].focus()
       }, { signal })
     })
+    this.preview.addEventListener('load', () => {
+      this.naturalRatio = this.preview.naturalWidth && this.preview.naturalHeight ? this.preview.naturalWidth / this.preview.naturalHeight : 0
+      this.preview.hidden = false
+      this.previewStatus.clear()
+    }, { signal })
+    this.preview.addEventListener('error', () => {
+      this.naturalRatio = 0
+      this.preview.hidden = true
+      this.previewStatus.set('previewError')
+    }, { signal })
+    this.width.addEventListener('input', () => this.keepRatio(this.width, this.height), { signal })
+    this.height.addEventListener('input', () => this.keepRatio(this.height, this.width), { signal })
     this.search.addEventListener('input', () => { void this.searchImages() }, { signal })
     this.search.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -139,7 +182,8 @@ export class ImageDialog {
         if (!engine || !this.range || this.generation !== this.options.getGeneration()) {
           throw new LocalizedError('errorImageStale')
         }
-        engine.insertImage(this.url.value, this.alt.value, this.range)
+        const layout = this.readLayout()
+        engine.insertImage(this.url.value, this.alt.value, this.range, layout)
         this.close()
       } catch (cause) {
         this.reportError(cause)
@@ -156,6 +200,16 @@ export class ImageDialog {
     this.url.value = image?.getAttribute('src') ?? ''
     this.originalUrl = this.url.value
     this.alt.value = image?.getAttribute('alt') ?? ''
+    const layout = image ? imageLayout(image) : {}
+    this.width.value = layout.width ? String(layout.width) : ''
+    this.height.value = layout.height ? String(layout.height) : ''
+    this.align.value = layout.align ?? ''
+    this.ratio.checked = true
+    this.naturalRatio = layout.width && layout.height ? layout.width / layout.height : 0
+    const apply = this.element.querySelector<HTMLElement>('[data-image="apply"]')!
+    apply.setAttribute('data-i18n', image ? 'updateImageAction' : 'insertImageAction')
+    localizeTree(apply, this.options.localization)
+    this.updatePreview()
     this.error.clear()
     this.options.clearError()
     const session = {}
@@ -181,6 +235,46 @@ export class ImageDialog {
   updateLocalization(): void {
     this.error.refresh()
     this.searchStatus.refresh()
+    this.previewStatus.refresh()
+  }
+
+  private updatePreview(): void {
+    const url = this.url.value.trim()
+    this.naturalRatio = 0
+    this.preview.removeAttribute('src')
+    this.preview.hidden = true
+    if (!url || !safeUrl(url, true)) {
+      this.previewStatus.set('previewEmpty')
+      return
+    }
+    this.previewStatus.set('previewLoading')
+    this.preview.src = url
+  }
+
+  private keepRatio(source: HTMLInputElement, target: HTMLInputElement): void {
+    if (!this.ratio.checked || !this.naturalRatio) return
+    const value = parseImageDimension(source.value)
+    if (!value) {
+      if (!source.value.trim()) target.value = ''
+      return
+    }
+    const computed = Math.round(source === this.width ? value / this.naturalRatio : value * this.naturalRatio)
+    target.value = computed >= 1 && computed <= 10000 ? String(computed) : ''
+  }
+
+  private readLayout(): ImageLayout {
+    const layout: ImageLayout = {}
+    for (const [key, input] of [['width', this.width], ['height', this.height]] as const) {
+      if (!input.value.trim()) continue
+      const value = parseImageDimension(input.value)
+      if (!value) {
+        input.focus()
+        throw new LocalizedError('errorImageSize')
+      }
+      layout[key] = value
+    }
+    if (this.align.value) layout.align = this.align.value as ImageAlignment
+    return layout
   }
 
   updateControls(): void {
@@ -191,6 +285,7 @@ export class ImageDialog {
     this.search.disabled = this.pending || stale || disabled
     this.uploadHint.hidden = !!this.options.getSelector()
     this.tabButtons.forEach((button) => { button.disabled = this.pending || stale || disabled })
+    for (const field of [this.width, this.height, this.ratio, this.align]) field.disabled = this.pending || stale
   }
 
   private invalidate(): void {
@@ -198,6 +293,7 @@ export class ImageDialog {
     this.searchRequest = null
     this.request = null
     this.range = null
+    this.preview.removeAttribute('src')
   }
 
   private selectTab(index: number): void {
@@ -261,6 +357,7 @@ export class ImageDialog {
             this.assertDocument()
             if (!safeUrl(image.url, true)) throw new LocalizedError('errorImageSearchUrl')
             this.url.value = image.url.trim()
+            this.updatePreview()
             this.alt.value = image.alt
             this.options.clearError()
             this.error.clear()
@@ -301,6 +398,7 @@ export class ImageDialog {
       if (typeof url !== 'string') throw new LocalizedTypeError('errorImageCallback')
       if (!safeUrl(url, true)) throw new LocalizedError('errorImageUrl')
       this.url.value = url.trim()
+      this.updatePreview()
     } catch (cause) {
       if (this.request === request) this.reportError(cause)
     } finally {

@@ -36,7 +36,7 @@ test('all dialogs have a viewport-bounded minimum width without horizontal overf
           }),
         }
       })
-      expect(geometry.width).toBeGreaterThanOrEqual(Math.min(320, width - 32) - 0.1)
+      expect(geometry.width).toBeGreaterThanOrEqual(Math.min(420, width - 32) - 0.1)
       expect(geometry.width).toBeLessThanOrEqual(Math.min(448, width - 32) + 0.1)
       expect(geometry.left).toBeGreaterThanOrEqual(0)
       expect(geometry.right).toBeLessThanOrEqual(width)
