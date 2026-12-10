@@ -6,6 +6,7 @@ import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
 import { DocumentInfoDialog } from './dialogs/document-info-dialog'
 import { FindDialog } from './dialogs/find-dialog'
+import { TableGrid } from './dialogs/table-grid'
 import { renderHtmlDocument, renderMarkdown, sourceWouldLoseContent } from './markdown'
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
@@ -50,14 +51,17 @@ const headingControls: { action: EditorAction; label: TranslationKey }[] = [
   { action: 'h4', label: 'heading4' },
 ]
 
-const tableControls: { action: EditorAction; label: TranslationKey }[] = [
-  { action: 'table', label: 'insertTable' },
-  { action: 'add-row-before', label: 'addRowBefore' },
-  { action: 'add-column-before', label: 'addColumnBefore' },
+const alignControls: { action: EditorAction; label: TranslationKey }[] = [
   { action: 'align-default', label: 'alignDefault' },
   { action: 'align-left', label: 'alignLeft' },
   { action: 'align-center', label: 'alignCenter' },
   { action: 'align-right', label: 'alignRight' },
+]
+
+const tableControls: { action: EditorAction; label: TranslationKey }[] = [
+  { action: 'table', label: 'insertTable' },
+  { action: 'add-row-before', label: 'addRowBefore' },
+  { action: 'add-column-before', label: 'addColumnBefore' },
   { action: 'add-row', label: 'addRow' },
   { action: 'delete-row', label: 'deleteRow' },
   { action: 'add-column', label: 'addColumn' },
@@ -92,6 +96,7 @@ const icons: Record<string, string> = {
   'delete-column': '<path d="M5 3v18M10 3v18M15 3v11M20 3v11m-4 4h6"/>',
   'delete-table': '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16m5-5 5 5m0-5-5 5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
@@ -155,6 +160,42 @@ function positionMenu(wrap: HTMLElement, menu: HTMLElement): void {
   }
 }
 
+function positionFlyout(wrap: HTMLElement, menu: HTMLElement, item: HTMLElement, panel: HTMLElement): void {
+  const view = wrap.ownerDocument.defaultView!
+  const bounds = { top: 0, left: 0, right: view.innerWidth, bottom: view.innerHeight }
+  let node: Element | null = wrap.parentElement
+  while (node) {
+    const style = view.getComputedStyle(node)
+    const rect = node.getBoundingClientRect()
+    if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
+      bounds.left = Math.max(bounds.left, rect.left + node.clientLeft)
+      bounds.right = Math.min(bounds.right, rect.left + node.clientLeft + node.clientWidth)
+    }
+    if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+      bounds.top = Math.max(bounds.top, rect.top + node.clientTop)
+      bounds.bottom = Math.min(bounds.bottom, rect.top + node.clientTop + node.clientHeight)
+    }
+    const root: Node = node.getRootNode()
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  const anchor = wrap.getBoundingClientRect()
+  const menuRect = menu.getBoundingClientRect()
+  const itemRect = item.getBoundingClientRect()
+  panel.style.maxHeight = `${Math.max(0, bounds.bottom - bounds.top)}px`
+  panel.style.maxWidth = `${Math.max(0, bounds.right - bounds.left)}px`
+  const rect = panel.getBoundingClientRect()
+  const rtl = view.getComputedStyle(wrap).direction === 'rtl'
+  let left = rtl ? menuRect.left - rect.width : menuRect.right
+  if (left < bounds.left || left + rect.width > bounds.right) {
+    const flipped = rtl ? menuRect.right : menuRect.left - rect.width
+    if (flipped >= bounds.left && flipped + rect.width <= bounds.right) left = flipped
+  }
+  left = Math.max(bounds.left, Math.min(left, bounds.right - rect.width))
+  const top = Math.max(bounds.top, Math.min(itemRect.top, bounds.bottom - rect.height))
+  panel.style.left = `${left - anchor.left}px`
+  panel.style.top = `${top - anchor.top}px`
+}
+
 export class JigsawMdElement extends HTMLElement {
   static readonly observedAttributes = ['locale']
 
@@ -162,7 +203,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly editorNode: HTMLElement
   private readonly sourceNode: HTMLTextAreaElement
   private readonly sourceWarning: HTMLDialogElement
-  private readonly tableSizeDialog: HTMLDialogElement
+  private tableGrid: TableGrid | null = null
   private readonly toolbar: HTMLElement
   private readonly status: HTMLElement
   private readonly linkDialog: LinkDialog
@@ -227,9 +268,18 @@ export class JigsawMdElement extends HTMLElement {
               <button type="button" class="menu-trigger" data-menu="table" data-i18n-aria="table" data-i18n-title="table"
                 aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
               <div class="menu" role="menu" data-i18n-aria="table" hidden>
-                ${tableControls.map(({ action, label }) =>
-                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>` +
-                  (action === 'table' ? `<button type="button" role="menuitem" tabindex="-1" data-table-size>${icon('table')}<span data-i18n="customTableSize"></span></button>` : '')).join('')}
+                ${tableControls.map(({ action, label }) => action === 'table'
+                  ? `<button type="button" role="menuitem" tabindex="-1" data-table-size data-i18n-aria="${label}" aria-haspopup="true" aria-expanded="false" aria-controls="table-grid-panel">${icon('table')}<span data-i18n="${label}"></span>${icon('chevron-right')}</button>`
+                  : `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>`
+                    + (action === 'add-column-before' ? `<button type="button" role="menuitem" tabindex="-1" data-align-menu data-i18n-aria="alignMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="align-panel">${icon('align-left')}<span data-i18n="alignMenu"></span>${icon('chevron-right')}</button>` : '')).join('')}
+              </div>
+              <div class="align-panel" id="align-panel" role="menu" data-i18n-aria="alignMenu" hidden>
+                ${alignControls.map(({ action, label }) =>
+                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>`).join('')}
+              </div>
+              <div class="table-grid-panel" id="table-grid-panel" hidden>
+                <p class="table-grid-label" id="table-grid-label" role="status"></p>
+                <div class="table-grid" role="group" tabindex="0" data-i18n-aria="tableGrid" aria-describedby="table-grid-label"></div>
               </div>
             </div>
             <button type="button" data-action="image" data-i18n-aria="image" data-i18n-title="image">${icon('image')}</button>
@@ -259,25 +309,11 @@ export class JigsawMdElement extends HTMLElement {
             </div>
           </form>
         </dialog>
-        <dialog class="table-size" aria-labelledby="table-size-title">
-          <form>
-            <div class="dialog-header"><h3 id="table-size-title" data-i18n="customTableSize"></h3></div>
-            <label for="table-rows" data-i18n="tableRows"></label>
-            <input id="table-rows" type="number" min="2" max="20" value="3" required>
-            <label for="table-columns" data-i18n="tableColumns"></label>
-            <input id="table-columns" type="number" min="1" max="20" value="3" required>
-            <div class="buttons">
-              <button type="button" data-table-cancel data-i18n="sourceWarningCancel"></button>
-              <button type="submit" data-i18n="insertTable"></button>
-            </div>
-          </form>
-        </dialog>
         <p class="status" part="status" role="alert"></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
-    this.tableSizeDialog = shadow.querySelector('.table-size')!
     this.toolbar = shadow.querySelector('.toolbar')!
     this.status = shadow.querySelector('.status')!
     this.settingsDialog = new SettingsDialog((settings) => {
@@ -377,6 +413,7 @@ export class JigsawMdElement extends HTMLElement {
         for (const other of menus) if (other !== entry) setMenu(other, false)
         this.updateControls()
       }
+      if (!open && entry.wrap.contains(this.tableGrid?.element ?? null)) { this.closeTableGrid(); this.closeAlignMenu() }
       entry.menu.hidden = !open
       if (open) positionMenu(entry.wrap, entry.menu)
       entry.button.setAttribute('aria-expanded', String(open))
@@ -384,8 +421,65 @@ export class JigsawMdElement extends HTMLElement {
       if (focus === 'trigger') entry.button.focus()
       else if (focus) (focus === 'first' ? items[0] : items.at(-1))?.focus()
     }
+    const tableEntry = menus.find((entry) => entry.wrap.querySelector('.table-grid-panel'))!
+    this.tableGrid = new TableGrid(tableEntry.wrap.querySelector('.table-grid-panel')!, {
+      localization: this.localization,
+      onPick: (rows, columns) => {
+        this.engine?.insertSizedTable(rows, columns)
+        setMenu(tableEntry, false, 'trigger')
+        this.updateControls()
+      },
+      onCancel: () => {
+        this.closeTableGrid()
+        tableEntry.menu.querySelector<HTMLButtonElement>('[data-table-size]')!.focus()
+      },
+      onResize: () => {
+        positionFlyout(tableEntry.wrap, tableEntry.menu, tableEntry.menu.querySelector('[data-table-size]')!, this.tableGrid!.element)
+      },
+    }, signal)
+    const tableItem = tableEntry.menu.querySelector<HTMLButtonElement>('[data-table-size]')!
+    tableItem.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse' && !tableItem.disabled) this.openTableGrid()
+    }, { signal })
+    const alignItem = tableEntry.menu.querySelector<HTMLButtonElement>('[data-align-menu]')!
+    const alignPanel = tableEntry.wrap.querySelector<HTMLElement>('.align-panel')!
+    alignItem.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse' && !alignItem.disabled) { this.closeTableGrid(); this.openAlignMenu() }
+    }, { signal })
+    tableItem.addEventListener('pointerenter', () => this.closeAlignMenu(), { signal })
+    tableEntry.menu.addEventListener('focusin', (event) => {
+      if (event.target !== tableItem) this.closeTableGrid()
+      if (event.target !== alignItem) this.closeAlignMenu()
+    }, { signal })
+    tableEntry.menu.addEventListener('pointerover', (event) => {
+      const target = (event.target as Element).closest('[role="menuitem"]')
+      if (!target || (event as PointerEvent).pointerType !== 'mouse') return
+      if (target !== tableItem) this.closeTableGrid()
+      if (target !== alignItem) this.closeAlignMenu()
+    }, { signal })
+    alignPanel.addEventListener('keydown', (event) => {
+      const rtl = getComputedStyle(alignPanel).direction === 'rtl'
+      const list = [...alignPanel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+      const index = list.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
+      const move = (to: number) => { event.preventDefault(); event.stopPropagation(); list[(to + list.length) % list.length]?.focus() }
+      if (event.key === 'ArrowDown') move(index + 1)
+      else if (event.key === 'ArrowUp') move(index < 0 ? -1 : index - 1)
+      else if (event.key === 'Home') move(0)
+      else if (event.key === 'End') move(-1)
+      else if (event.key === 'Escape' || event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.closeAlignMenu()
+        alignItem.focus()
+      } else if (event.key === 'Tab') setMenu(tableEntry, false, 'trigger')
+    }, { signal })
+    this.tableGrid.element.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') setMenu(tableEntry, false, 'trigger')
+    }, { signal })
     const repositionMenus = () => {
       for (const entry of menus) if (!entry.menu.hidden) positionMenu(entry.wrap, entry.menu)
+      if (this.tableGrid?.open) positionFlyout(tableEntry.wrap, tableEntry.menu, tableEntry.menu.querySelector('[data-table-size]')!, this.tableGrid.element)
+      if (!alignPanel.hidden) positionFlyout(tableEntry.wrap, tableEntry.menu, alignItem, alignPanel)
     }
     const observer = new ResizeObserver(repositionMenus)
     observer.observe(this.shadowRoot!.querySelector('.shell')!)
@@ -412,6 +506,19 @@ export class JigsawMdElement extends HTMLElement {
         }
       }, { signal })
       entry.menu.addEventListener('keydown', (event) => {
+        const rtl = getComputedStyle(entry.menu).direction === 'rtl'
+        if ((event.target as Element).closest('[data-align-menu]') && event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') && !(event.target as HTMLButtonElement).disabled) {
+          event.preventDefault()
+          this.openAlignMenu()
+          alignPanel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+          return
+        }
+        if ((event.target as Element).closest('[data-table-size]') && event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') && !(event.target as HTMLButtonElement).disabled) {
+          event.preventDefault()
+          this.openTableGrid()
+          this.tableGrid!.focus()
+          return
+        }
         const list = [...entry.menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
         const index = list.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
         const move = (to: number) => { event.preventDefault(); list[(to + list.length) % list.length]?.focus() }
@@ -449,12 +556,25 @@ export class JigsawMdElement extends HTMLElement {
         this.download(format)
         return
       }
+      const alignButton = (event.target as Element).closest<HTMLButtonElement>('button[data-align-menu]')
+      if (alignButton) {
+        if (alignButton.disabled) return
+        this.closeTableGrid()
+        this.openAlignMenu()
+        alignPanel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+        return
+      }
       const tableSizeButton = (event.target as Element).closest<HTMLButtonElement>('button[data-table-size]')
-      if (tableSizeButton && !tableSizeButton.disabled) {
+      if (tableSizeButton) {
+        if (tableSizeButton.disabled) return
         const entry = menus.find((item) => item.menu.contains(tableSizeButton))!
+        if ((event as PointerEvent).pointerType === 'touch' && !this.tableGrid!.open) {
+          this.openTableGrid()
+          return
+        }
+        this.engine?.insertSizedTable(3, 3)
         setMenu(entry, false, 'trigger')
-        this.tableSizeDialog.showModal()
-        this.tableSizeDialog.querySelector<HTMLInputElement>('#table-rows')!.focus()
+        this.updateControls()
         return
       }
       if ((event.target as Element).closest('button[data-find-open]')) {
@@ -486,7 +606,7 @@ export class JigsawMdElement extends HTMLElement {
       else if (action === 'image') this.imageDialog.open()
       else if (action === 'submit') this.submit()
       else {
-        const entry = menus.find((item) => item.menu.contains(button))
+        const entry = menus.find((item) => item.wrap.contains(button))
         const keyboard = !!entry && this.shadowRoot!.activeElement === button
         this.engine?.action(action as EditorAction)
         if (entry) setMenu(entry, false, keyboard ? 'trigger' : undefined)
@@ -508,22 +628,13 @@ export class JigsawMdElement extends HTMLElement {
       event.preventDefault()
       closeSourceWarning()
     }, { signal })
-    this.tableSizeDialog.querySelector('form')!.addEventListener('submit', (event) => {
-      event.preventDefault()
-      const rows = this.tableSizeDialog.querySelector<HTMLInputElement>('#table-rows')!.valueAsNumber
-      const columns = this.tableSizeDialog.querySelector<HTMLInputElement>('#table-columns')!.valueAsNumber
-      this.tableSizeDialog.close()
-      this.engine?.insertSizedTable(rows, columns)
-      this.updateControls()
-    }, { signal })
-    this.tableSizeDialog.querySelector('[data-table-cancel]')!.addEventListener('click', () => this.tableSizeDialog.close(), { signal })
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
           !this.settingsDialog.element.open && !this.helpDialog.element.open &&
-          !this.documentInfoDialog.element.open && !this.findDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open && !this.tableSizeDialog.open) {
+          !this.documentInfoDialog.element.open && !this.findDialog.element.open && !this.aboutDialog.element.open && !this.sourceWarning.open) {
         keyEvent.preventDefault()
         this.submit()
       }
@@ -542,7 +653,7 @@ export class JigsawMdElement extends HTMLElement {
     this.documentInfoDialog.close()
     this.findDialog.close()
     if (this.sourceWarning.open) this.sourceWarning.close()
-    if (this.tableSizeDialog.open) this.tableSizeDialog.close()
+    this.closeTableGrid()
     this.aboutDialog.close()
     for (const menu of this.toolbar.querySelectorAll<HTMLElement>('.menu')) menu.hidden = true
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
@@ -774,6 +885,9 @@ export class JigsawMdElement extends HTMLElement {
     const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
     heading.disabled = this.sourceView || this.engine.inTable() || !headingControls.some(({ action }) => this.engine!.canPerform(action))
     heading.classList.toggle('active', headingControls.some(({ action }) => this.engine!.isActive(action)))
+    const alignMenuItem = this.toolbar.querySelector<HTMLButtonElement>('[data-align-menu]')!
+    alignMenuItem.disabled = [...this.toolbar.querySelectorAll<HTMLButtonElement>('.align-panel button')].every((item) => item.disabled)
+    if (alignMenuItem.disabled) this.closeAlignMenu()
     const table = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="table"]')!
     table.disabled = this.sourceView || (this.disabledFeatures.has('table') && !this.engine.inTable())
     this.toolbar.querySelector<HTMLButtonElement>('[data-table-size]')!.disabled = this.sourceView || this.engine.inTable() || !this.engine.canPerform('table')
@@ -856,8 +970,32 @@ export class JigsawMdElement extends HTMLElement {
     }
   }
 
+  private openTableGrid(): void {
+    this.tableGrid?.show()
+    this.toolbar.querySelector('[data-table-size]')?.setAttribute('aria-expanded', 'true')
+  }
+
+  private openAlignMenu(): void {
+    const panel = this.toolbar.querySelector<HTMLElement>('.align-panel')!
+    const item = this.toolbar.querySelector<HTMLElement>('[data-align-menu]')!
+    if (!panel.hidden) return
+    panel.hidden = false
+    item.setAttribute('aria-expanded', 'true')
+    positionFlyout(panel.parentElement!, item.closest<HTMLElement>('.menu')!, item, panel)
+  }
+
+  private closeAlignMenu(): void {
+    this.toolbar.querySelector('.align-panel')?.setAttribute('hidden', '')
+    this.toolbar.querySelector('[data-align-menu]')?.setAttribute('aria-expanded', 'false')
+  }
+
+  private closeTableGrid(): void {
+    this.tableGrid?.hide()
+    this.toolbar.querySelector('[data-table-size]')?.setAttribute('aria-expanded', 'false')
+  }
+
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.status, this.sourceWarning, this.tableSizeDialog, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
@@ -870,6 +1008,7 @@ export class JigsawMdElement extends HTMLElement {
     this.imageDialog.updateLocalization()
     this.documentInfoDialog.updateLocalization()
     this.findDialog.updateLocalization()
+    this.tableGrid?.updateLocalization()
     this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateStatus()
   }

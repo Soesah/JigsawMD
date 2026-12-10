@@ -94,7 +94,17 @@ button:disabled { opacity: .42; cursor: not-allowed; }
   border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
 }
 .menu[hidden] { display: none; }
-.toolbar .menu button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; text-align: start; overflow-wrap: anywhere; }
+.table-grid-panel, .align-panel { position: absolute; z-index: 11; overflow: auto; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%); }
+.table-grid-panel[hidden], .align-panel[hidden] { display: none; }
+.align-panel { padding: 4px; min-width: 190px; }
+.toolbar .menu button[data-table-size] svg:last-child, .toolbar .menu button[data-align-menu] svg:last-child { width: 12px; height: 12px; margin-inline-start: auto; }
+[dir="rtl"] .toolbar .menu button[data-table-size] svg:last-child, [dir="rtl"] .toolbar .menu button[data-align-menu] svg:last-child, .toolbar .menu button[data-align-menu] svg:last-child { transform: rotate(180deg); }
+.table-grid-label { margin: 0 0 6px; font-size: .85em; color: var(--muted-text); }
+.table-grid { display: grid; grid-template-columns: repeat(var(--grid-columns, 6), 1.25rem); width: max-content; touch-action: none; user-select: none; border-radius: 3px; }
+.table-grid span { width: 1.25rem; height: 1.25rem; box-sizing: border-box; border: 1px solid var(--border); background: var(--background); }
+.table-grid span.selected { background: var(--selected); border-color: var(--selected-border); }
+.table-grid:focus-visible { outline: 2px solid var(--input-focus); outline-offset: 2px; }
+.toolbar .menu button, .toolbar .align-panel button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; text-align: start; overflow-wrap: anywhere; }
 .toolbar .menu [aria-checked="true"] { background: var(--selected); }
 .toolbar svg { display: block; width: 18px; height: 18px; flex: none; }
 button:focus-visible, a:focus-visible {
