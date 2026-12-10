@@ -111,6 +111,50 @@ function icon(name: string): string {
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${icons[name]}</svg>`
 }
 
+function positionMenu(wrap: HTMLElement, menu: HTMLElement): void {
+  const view = wrap.ownerDocument.defaultView!
+  const bounds = { top: 0, left: 0, right: view.innerWidth, bottom: view.innerHeight }
+  let node: Element | null = wrap.parentElement
+  while (node) {
+    const style = view.getComputedStyle(node)
+    const rect = node.getBoundingClientRect()
+    if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
+      bounds.left = Math.max(bounds.left, rect.left + node.clientLeft)
+      bounds.right = Math.min(bounds.right, rect.left + node.clientLeft + node.clientWidth)
+    }
+    if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+      bounds.top = Math.max(bounds.top, rect.top + node.clientTop)
+      bounds.bottom = Math.min(bounds.bottom, rect.top + node.clientTop + node.clientHeight)
+    }
+    const root: Node = node.getRootNode()
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  const anchor = wrap.getBoundingClientRect()
+  const width = Math.max(0, bounds.right - bounds.left)
+  menu.style.minWidth = `${Math.min(190, width)}px`
+  menu.style.maxWidth = `${width}px`
+  const desiredHeight = Math.min(menu.scrollHeight + menu.offsetHeight - menu.clientHeight, 512)
+  const below = Math.max(0, bounds.bottom - anchor.bottom - 2)
+  const above = Math.max(0, anchor.top - bounds.top - 2)
+  const upwards = below < desiredHeight && above > below
+  menu.style.maxHeight = `${Math.min(512, upwards ? above : below)}px`
+  const rect = menu.getBoundingClientRect()
+  const desiredLeft = view.getComputedStyle(wrap).direction === 'rtl' ? anchor.right - rect.width : anchor.left
+  const left = Math.max(bounds.left, Math.min(desiredLeft, bounds.right - rect.width))
+  menu.style.left = `${left - anchor.left}px`
+  menu.style.right = 'auto'
+  menu.style.top = `${upwards ? -rect.height - 2 : anchor.height + 2}px`
+  const active = (menu.getRootNode() as ShadowRoot).activeElement
+  if (active && menu.contains(active)) {
+    const menuRect = menu.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
+    const top = menuRect.top + menu.clientTop
+    const bottom = top + menu.clientHeight
+    if (activeRect.top < top) menu.scrollTop -= top - activeRect.top
+    else if (activeRect.bottom > bottom) menu.scrollTop += activeRect.bottom - bottom
+  }
+}
+
 export class JigsawMdElement extends HTMLElement {
   static readonly observedAttributes = ['locale']
 
@@ -185,8 +229,8 @@ export class JigsawMdElement extends HTMLElement {
                 aria-haspopup="menu" aria-expanded="false">${icon('table')}${icon('chevron')}</button>
               <div class="menu" role="menu" data-i18n-aria="table" hidden>
                 ${tableControls.map(({ action, label }) =>
-                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>`).join('')}
-                <button type="button" role="menuitem" tabindex="-1" data-table-size>${icon('table')}<span data-i18n="customTableSize"></span></button>
+                  `<button type="button" role="menuitem" tabindex="-1" data-action="${action}" data-i18n-aria="${label}">${icon(action)}<span data-i18n="${label}"></span></button>` +
+                  (action === 'table' ? `<button type="button" role="menuitem" tabindex="-1" data-table-size>${icon('table')}<span data-i18n="customTableSize"></span></button>` : '')).join('')}
               </div>
             </div>
             <button type="button" data-action="image" data-i18n-aria="image" data-i18n-title="image">${icon('image')}</button>
@@ -334,11 +378,28 @@ export class JigsawMdElement extends HTMLElement {
         this.updateControls()
       }
       entry.menu.hidden = !open
+      if (open) positionMenu(entry.wrap, entry.menu)
       entry.button.setAttribute('aria-expanded', String(open))
       const items = [...entry.menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
       if (focus === 'trigger') entry.button.focus()
       else if (focus) (focus === 'first' ? items[0] : items.at(-1))?.focus()
     }
+    const repositionMenus = () => {
+      for (const entry of menus) if (!entry.menu.hidden) positionMenu(entry.wrap, entry.menu)
+    }
+    const observer = new ResizeObserver(repositionMenus)
+    observer.observe(this.shadowRoot!.querySelector('.shell')!)
+    observer.observe(this.toolbar)
+    let ancestor: Element | null = this
+    while (ancestor) {
+      observer.observe(ancestor)
+      ancestor.addEventListener('scroll', repositionMenus, { signal })
+      const root: Node = ancestor.getRootNode()
+      ancestor = ancestor.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    }
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true })
+    window.addEventListener('resize', repositionMenus, { signal })
+    window.addEventListener('scroll', repositionMenus, { signal, capture: true })
     for (const entry of menus) {
       entry.button.addEventListener('click', (event) => {
         const opening = Boolean(entry.menu.hidden)

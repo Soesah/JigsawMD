@@ -525,6 +525,91 @@ test('table menu gates row and column actions and is keyboard accessible', async
   await expect(page.getByRole('menuitem', { name: 'Add table row' })).toBeEnabled()
 })
 
+test('keeps every dropdown scrollable and keyboard-accessible in a constrained editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 })
+  const host = page.locator('jigsaw-md').first()
+  await host.evaluate((element) => {
+    Object.assign((element as HTMLElement).style, { width: '850px', height: '160px', overflow: 'hidden' })
+  })
+  for (const [triggerName, menuName, lastItem] of [
+    ['JigsawMD menu', 'JigsawMD', 'About'],
+    ['Heading', 'Heading', 'Heading 4'],
+    ['Table', 'Table', 'Custom table size'],
+  ]) {
+    const trigger = page.getByRole('button', { name: triggerName, exact: true })
+    await trigger.focus()
+    await page.keyboard.press('ArrowDown')
+    const menu = page.getByRole('menu', { name: menuName, exact: true })
+    const dimensions = await menu.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const host = element.getRootNode() as ShadowRoot
+      const clip = host.host.getBoundingClientRect()
+      return {
+        top: bounds.top, bottom: bounds.bottom, left: bounds.left, right: bounds.right,
+        clipTop: clip.top, clipBottom: clip.bottom, clipLeft: clip.left, clipRight: clip.right,
+        scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
+      }
+    })
+    expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight)
+    expect(dimensions.top).toBeGreaterThanOrEqual(dimensions.clipTop - 1)
+    expect(dimensions.bottom).toBeLessThanOrEqual(dimensions.clipBottom + 1)
+    expect(dimensions.left).toBeGreaterThanOrEqual(dimensions.clipLeft - 1)
+    expect(dimensions.right).toBeLessThanOrEqual(dimensions.clipRight + 1)
+    if (triggerName === 'Table') {
+      await expect(menu.locator('[role="menuitem"]').nth(1)).toHaveText('Custom table size')
+      await expect(page.getByRole('menuitem', { name: 'Insert table', exact: true })).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('menuitem', { name: 'Custom table size' })).toBeFocused()
+    } else {
+      await page.keyboard.press('End')
+      await expect(menu.getByRole(triggerName === 'Heading' ? 'menuitemcheckbox' : 'menuitem', { name: lastItem, exact: true })).toBeFocused()
+      await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+      if (triggerName === 'JigsawMD menu') {
+        await host.evaluate((element) => { (element as HTMLElement).style.height = '230px' })
+        await expect.poll(() => menu.evaluate((element) => element.clientHeight)).toBeGreaterThan(dimensions.clientHeight)
+        await host.evaluate((element) => { (element as HTMLElement).style.height = '160px' })
+        await expect.poll(() => menu.evaluate((element) => element.clientHeight)).toBe(dimensions.clientHeight)
+        const focused = menu.getByRole('menuitem', { name: 'About', exact: true })
+        await expect(focused).toBeFocused()
+        await expect.poll(() => focused.evaluate((element) => {
+          const item = element.getBoundingClientRect()
+          const bounds = element.parentElement!.getBoundingClientRect()
+          return item.top >= bounds.top && item.bottom <= bounds.bottom
+        })).toBe(true)
+      }
+    }
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+  }
+})
+
+test('keeps dropdowns inside a narrow RTL editor', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  const host = page.locator('jigsaw-md').first()
+  await host.evaluate((element) => {
+    const editor = element as JigsawMdElement
+    editor.locale = 'ar'
+    Object.assign(editor.style, { width: '240px', height: '230px', overflow: 'hidden' })
+  })
+  const trigger = page.getByRole('button', { name: 'Table', exact: true })
+  await trigger.focus()
+  await page.keyboard.press('ArrowDown')
+  const menu = page.getByRole('menu', { name: 'Table', exact: true })
+  const bounds = await menu.evaluate((element) => {
+    const menuBox = element.getBoundingClientRect()
+    const clip = (element.getRootNode() as ShadowRoot).host.getBoundingClientRect()
+    return { top: menuBox.top - clip.top, bottom: menuBox.bottom - clip.bottom, left: menuBox.left - clip.left, right: menuBox.right - clip.right }
+  })
+  expect(bounds.top).toBeGreaterThanOrEqual(-1)
+  expect(bounds.bottom).toBeLessThanOrEqual(1)
+  expect(bounds.left).toBeGreaterThanOrEqual(-1)
+  expect(bounds.right).toBeLessThanOrEqual(1)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Custom table size' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
+
 test('pastes common formatting and removes unsupported or unsafe content', async ({ page }) => {
   await setValue(page, '')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })

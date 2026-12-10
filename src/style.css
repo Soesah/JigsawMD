@@ -86,7 +86,7 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar .menu-trigger svg + svg { width: 12px; height: 12px; }
 .menu {
   position: absolute; z-index: 10; top: 100%; inset-inline-start: 0; min-width: min(190px, calc(100vw - 1rem));
-  max-width: calc(100vw - 1rem); max-height: min(60vh, 32rem); overflow-y: auto; margin-top: 2px; padding: 4px;
+  max-width: calc(100vw - 1rem); max-height: min(60vh, 32rem); overflow-y: auto; padding: 4px;
   border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
 }
 .menu[hidden] { display: none; }
