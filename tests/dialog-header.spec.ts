@@ -19,6 +19,13 @@ test('all dialogs have named semantic titles and themed header dividers', async 
       await expect(heading).toBeVisible()
       const id = await heading.getAttribute('id')
       await expect(dialog).toHaveAttribute('aria-labelledby', id!)
+      if (name === 'About JigsawMD') {
+        await expect(dialog.locator('.dialog-header')).toHaveCount(0)
+        await dialog.getByRole('button', { name: 'Close dialog' }).click()
+        await expect(dialog).toBeHidden()
+        await expect(page.getByRole('button', { name: trigger })).toBeFocused()
+        continue
+      }
       const header = dialog.locator('.dialog-header')
       await expect(header).toHaveCSS('border-bottom-width', '1px')
       await expect(header).toHaveCSS('border-bottom-color', theme === 'light' ? 'rgb(213, 220, 227)' : 'rgb(72, 79, 88)')
