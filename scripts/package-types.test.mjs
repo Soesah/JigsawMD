@@ -13,10 +13,11 @@ test('packed package exposes its types to legacy and bundler module resolution',
     execFileSync('tar', ['-xzf', join(dir, packed.filename), '-C', packageDir, '--strip-components=1'])
     writeFileSync(join(dir, 'consumer.ts'), `
       import '@soesah/jigsaw-md'
-      import { JigsawMdElement, type EditorSettings } from '@soesah/jigsaw-md'
+      import { JigsawMdElement, markdownToHtml, type EditorSettings } from '@soesah/jigsaw-md'
       const editor: JigsawMdElement = document.createElement('jigsaw-md')
       const settings: EditorSettings = editor.settings
       editor.settings = settings
+      const html: string = markdownToHtml(editor.value)
     `)
     for (const moduleResolution of ['node', 'bundler']) {
       execFileSync(process.execPath, [

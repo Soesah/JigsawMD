@@ -36,6 +36,16 @@ Alternatively, [build this repository](#development) and import `dist/jigsaw-md.
 
 TypeScript can resolve the package's types with `moduleResolution: "node"` as well as `"bundler"`. The runtime package remains an ES module and requires an ES module-compatible bundler.
 
+### Convert Markdown to HTML
+
+```js
+import { markdownToHtml } from '@soesah/jigsaw-md'
+
+const html = markdownToHtml('# Hello\n\nSome **Markdown**.')
+```
+
+`markdownToHtml(markdown: string): string` returns a sanitized HTML fragment using the same conversion and URL validation as the editor. It requires a browser DOM; importing the package also registers the custom element. The fragment does not include document styles, and referenced images may load when inserted into a page. Markdown paragraphs require a blank line between them.
+
 ## API
 
 | API | Description |

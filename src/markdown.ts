@@ -119,7 +119,7 @@ function remarkUnderline() {
   return (tree: TreeNode) => walk(tree)
 }
 
-const markdownToHtml = unified()
+const markdownToHtmlProcessor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkImageHtml)
@@ -312,7 +312,13 @@ export function cleanHtml(html: string, imageAsText = false, doc: Document = doc
 }
 
 export function renderMarkdown(markdown: string): DocumentFragment {
-  return cleanHtml(String(markdownToHtml.processSync(markdown)))
+  return cleanHtml(String(markdownToHtmlProcessor.processSync(markdown)))
+}
+
+export function markdownToHtml(markdown: string): string {
+  const container = document.createElement('div')
+  container.append(renderMarkdown(markdown))
+  return container.innerHTML
 }
 
 export function renderHtmlDocument(markdown: string, ownerDocument: Document, options: {
@@ -323,7 +329,7 @@ export function renderHtmlDocument(markdown: string, ownerDocument: Document, op
   const meta = doc.createElement('meta')
   meta.setAttribute('charset', 'utf-8')
   doc.head.prepend(meta)
-  doc.body.append(cleanHtml(String(markdownToHtml.processSync(markdown)), false, doc))
+  doc.body.append(cleanHtml(String(markdownToHtmlProcessor.processSync(markdown)), false, doc))
   for (const checkbox of doc.body.querySelectorAll('input[type="checkbox"]')) {
     checkbox.removeAttribute('contenteditable')
     checkbox.setAttribute('disabled', '')

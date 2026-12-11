@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Exported `markdownToHtml` to convert Markdown to a sanitized HTML fragment in the browser.
+
 ### Changed
 
 - Code-block language options now appear in the Code block dropdown instead of expanding the editor toolbar; choose a language before insertion or change an existing block's language.

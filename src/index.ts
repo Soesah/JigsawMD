@@ -19,6 +19,7 @@ export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialo
 export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
 export type { TranslationCatalog, TranslationDictionary, TranslationKey } from './i18n'
 export { englishTranslations, dutchTranslations, helpShortcutTokens } from './i18n'
+export { markdownToHtml } from './markdown'
 export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 export type ExportFormat = 'html' | 'markdown'
