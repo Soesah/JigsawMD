@@ -20,6 +20,7 @@ type ImageDialogOptions = {
   getSelector: () => ImageSelector | null
   getGeneration: () => number
   isDisabled: () => boolean
+  allowImgTag: () => boolean
   onError: (error: Error) => void
   clearError: () => void
   onStateChange: () => void
@@ -46,6 +47,7 @@ export class ImageDialog {
   private readonly height: HTMLInputElement
   private readonly ratio: HTMLInputElement
   private readonly align: HTMLSelectElement
+  private readonly htmlNotice: HTMLElement
   private naturalRatio = 0
   private range: Range | null = null
   private generation = 0
@@ -98,6 +100,10 @@ export class ImageDialog {
           <option value="center" data-i18n="imageAlignCenter"></option>
           <option value="right" data-i18n="imageAlignRight"></option>
         </select>
+        <div class="image-html-notice-slot">
+          <p class="image-html-notice-placeholder" data-i18n="imageHtmlNotice" aria-hidden="true"></p>
+          <p class="image-html-notice" role="status" data-i18n="imageHtmlNotice" hidden></p>
+        </div>
         <p class="error" role="alert"></p>
         <div class="buttons">
           <button type="submit" data-image="apply" data-i18n="insertImageAction"></button>
@@ -122,6 +128,7 @@ export class ImageDialog {
     this.height = this.element.querySelector('#image-height')!
     this.ratio = this.element.querySelector('#image-ratio')!
     this.align = this.element.querySelector('#image-align')!
+    this.htmlNotice = this.element.querySelector('.image-html-notice')!
   }
 
   get pending(): boolean { return this.request !== null }
@@ -162,8 +169,9 @@ export class ImageDialog {
       this.preview.hidden = true
       this.previewStatus.set('previewError')
     }, { signal })
-    this.width.addEventListener('input', () => this.keepRatio(this.width, this.height), { signal })
-    this.height.addEventListener('input', () => this.keepRatio(this.height, this.width), { signal })
+    this.width.addEventListener('input', () => { this.keepRatio(this.width, this.height); this.updateHtmlNotice() }, { signal })
+    this.height.addEventListener('input', () => { this.keepRatio(this.height, this.width); this.updateHtmlNotice() }, { signal })
+    this.align.addEventListener('change', () => this.updateHtmlNotice(), { signal })
     this.search.addEventListener('input', () => { void this.searchImages() }, { signal })
     this.search.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -204,6 +212,7 @@ export class ImageDialog {
     this.width.value = layout.width ? String(layout.width) : ''
     this.height.value = layout.height ? String(layout.height) : ''
     this.align.value = layout.align ?? ''
+    this.updateHtmlNotice()
     this.ratio.checked = true
     this.naturalRatio = layout.width && layout.height ? layout.width / layout.height : 0
     const apply = this.element.querySelector<HTMLElement>('[data-image="apply"]')!
@@ -251,6 +260,10 @@ export class ImageDialog {
     this.preview.src = url
   }
 
+  private updateHtmlNotice(): void {
+    this.htmlNotice.hidden = this.options.allowImgTag() || (!this.width.value && !this.height.value && !this.align.value)
+  }
+
   private keepRatio(source: HTMLInputElement, target: HTMLInputElement): void {
     if (!this.ratio.checked || !this.naturalRatio) return
     const value = parseImageDimension(source.value)
@@ -278,6 +291,7 @@ export class ImageDialog {
   }
 
   updateControls(): void {
+    this.updateHtmlNotice()
     const stale = this.generation !== this.options.getGeneration()
     const disabled = this.options.isDisabled()
     this.choose.disabled = !this.options.getSelector() || this.pending || stale || disabled

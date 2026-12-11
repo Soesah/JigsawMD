@@ -45,7 +45,7 @@ Alternatively, [build this repository](#development) and import `dist/jigsaw-md.
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
 | `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
-| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale, enableUnderline }`, emitted when a user changes a preference in Settings. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale, enableUnderline, allowImgTag }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -82,12 +82,13 @@ editor.theme = 'dark'
 editor.editorSpellcheck = false
 editor.settings = { disabledFeatures: ['image', 'table'] }
 editor.settings = { enableUnderline: true }
+editor.settings = { allowImgTag: true }
 editor.addEventListener('settings-change', (event) => {
   console.log(event.detail.theme, event.detail.spellcheck, event.detail.disabledFeatures, event.detail.locale)
 })
 ```
 
-The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list and removes duplicates. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false, allowImgTag: false }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list and removes duplicates. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
 
 Underline insertion is opt-in per instance via `settings = { enableUnderline: true }`; the toolbar button is hidden otherwise. Adding `underline` to `disabledFeatures` still prevents insertion even when enabled; clearing that list does not opt in. Existing underlines remain intact and can be removed with Ctrl/Cmd+U. Source mode and host-provided values can still contain underline; this is an editing preference, not a security boundary.
 
@@ -190,7 +191,7 @@ The package exports `CustomImage`, `ImageDialogOpenDetail`, and `ImageSearchDeta
 
 Selecting a result populates its URL and alt text. The URL remains read-only, as in the upload flow; the alt text is editable and may be empty for decorative images. Insert image (Update image when editing an existing image) inserts at the saved selection or replaces the selected image. Only HTTP(S) and relative image URLs are accepted. Standard continues to use `selectImage` for choosing or uploading a file, without replacing the entered alt text. Uploads disable source switching until they finish or are cancelled.
 
-The image dialog shows a preview of the URL (with loading and error states; only HTTP(S) and relative URLs are loaded) and offers optional width and height (whole pixels, 1–10000, with an optional aspect-ratio lock) and alignment (left, center, right). When any of these is set, the image is stored in Markdown as an inline `<img src alt [title] width height align>` tag; otherwise plain `![alt](url)` is kept. Only these attributes are accepted — any other attribute (such as `style`) or an invalid value makes the tag unsupported raw HTML that is discarded, and the lossy source-view warning applies. Rich view, source view, HTML export, and document info all honour the sizes and alignment. Dialogs have a 420px minimum width, capped to the viewport.
+The image dialog shows a preview of the URL (with loading and error states; only HTTP(S) and relative URLs are loaded) and offers optional width and height (whole pixels, 1–10000, with an optional aspect-ratio lock) and alignment (left, center, right). When any of these is set, a notice appears and the image is stored in Markdown as an inline `<img src alt [title] width height align>` tag; otherwise plain `![alt](url)` is kept. Set `settings = { allowImgTag: true }` to suppress the notice for that instance; it only acknowledges the HTML format and does not change image options or serialization. Only these attributes are accepted — any other attribute (such as `style`) or an invalid value makes the tag unsupported raw HTML that is discarded, and the lossy source-view warning applies. Rich view, source view, HTML export, and document info all honour the sizes and alignment. Dialogs have a 420px minimum width, capped to the viewport.
 
 Superseded searches, closed dialogs, and disconnections invalidate pending lookups. Results for a replaced document cannot be applied; pending responses report the document change, just like pending uploads. Availability errors do not block the standard upload or existing-image editing flow.
 

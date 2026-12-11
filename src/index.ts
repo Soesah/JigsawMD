@@ -222,6 +222,7 @@ export class JigsawMdElement extends HTMLElement {
   private spellcheckValue = true
   private disabledFeatures = new Set<EditorFeature>()
   private underlineEnabled = false
+  private imgTagAcknowledged = false
   private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
@@ -354,6 +355,7 @@ export class JigsawMdElement extends HTMLElement {
       getSelector: () => this.imageSelector,
       getGeneration: () => this.generation,
       isDisabled: () => this.disabledFeatures.has('image'),
+      allowImgTag: () => this.imgTagAcknowledged,
       clearError: () => this.clearStatus(),
       onStateChange: () => this.updateControls(),
       onError: (error) => {
@@ -770,7 +772,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private currentSettings(): EditorSettings {
-    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale, enableUnderline: this.underlineEnabled }
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale, enableUnderline: this.underlineEnabled, allowImgTag: this.imgTagAcknowledged }
   }
 
   set settings(value: Partial<EditorSettings>) {
@@ -779,7 +781,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private applySettings(value: Partial<EditorSettings>, reflectLocale = true): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
-    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale', 'enableUnderline'].includes(key))) {
+    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale', 'enableUnderline', 'allowImgTag'].includes(key))) {
       throw new TypeError('settings contains an unknown property.')
     }
     if ('theme' in value && value.theme !== 'system' && value.theme !== 'light' && value.theme !== 'dark') {
@@ -787,6 +789,7 @@ export class JigsawMdElement extends HTMLElement {
     }
     if ('spellcheck' in value && typeof value.spellcheck !== 'boolean') throw new TypeError('spellcheck must be a boolean.')
     if ('enableUnderline' in value && typeof value.enableUnderline !== 'boolean') throw new TypeError('enableUnderline must be a boolean.')
+    if ('allowImgTag' in value && typeof value.allowImgTag !== 'boolean') throw new TypeError('allowImgTag must be a boolean.')
     if ('disabledFeatures' in value && (!Array.isArray(value.disabledFeatures) ||
         Array.from(value.disabledFeatures).some((feature) => !features.includes(feature)))) {
       throw new TypeError('disabledFeatures must be an array of supported feature identifiers.')
@@ -805,6 +808,7 @@ export class JigsawMdElement extends HTMLElement {
     this.themeValue = value.theme ?? this.themeValue
     this.spellcheckValue = value.spellcheck ?? this.spellcheckValue
     this.underlineEnabled = value.enableUnderline ?? this.underlineEnabled
+    this.imgTagAcknowledged = value.allowImgTag ?? this.imgTagAcknowledged
     const underline = this.toolbar.querySelector<HTMLButtonElement>('[data-action="underline"]')!
     if (!this.underlineEnabled && this.shadowRoot?.activeElement === underline) this.editorNode.focus()
     underline.hidden = !this.underlineEnabled

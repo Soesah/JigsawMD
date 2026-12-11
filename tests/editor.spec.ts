@@ -1264,6 +1264,7 @@ test('separates toolbar groups in the requested order and wraps without clipping
     const layout = await toolbar.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       return [...element.querySelectorAll<HTMLButtonElement>('.toolbar-group > button, .toolbar-group > .menu-wrap > button')]
+        .filter((button) => !button.hidden)
         .map((button) => {
           const box = button.getBoundingClientRect()
           return box.left >= bounds.left && box.right <= bounds.right && box.bottom <= bounds.bottom
@@ -1543,8 +1544,8 @@ test('emits typed user settings changes, preserves host semantics, and isolates 
   await first.getByLabel('Appearance').selectOption('light')
   await first.getByLabel('Enable spellcheck').check()
   expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([
-    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, bubbles: true, composed: true },
-    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, bubbles: true, composed: true },
+    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, allowImgTag: false, bubbles: true, composed: true },
+    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, allowImgTag: false, bubbles: true, composed: true },
   ])
   expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'light', spellcheck: true })
   await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'true')
@@ -1562,7 +1563,7 @@ test('supports settings assigned before registration and rejects invalid prefere
   await page.route('**/settings-pre-upgrade', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<jigsaw-md></jigsaw-md>
-      <script>const e = document.querySelector('jigsaw-md'); e.settings = {theme: 'light', disabledFeatures: ['image'], enableUnderline: true}; e.theme = 'dark'; e.editorSpellcheck = false</script>
+      <script>const e = document.querySelector('jigsaw-md'); e.settings = {theme: 'light', disabledFeatures: ['image'], enableUnderline: true, allowImgTag: true}; e.theme = 'dark'; e.editorSpellcheck = false</script>
       <script type="module" src="/src/index.ts"></script>`,
   }))
   await page.goto('/settings-pre-upgrade')
@@ -1572,7 +1573,8 @@ test('supports settings assigned before registration and rejects invalid prefere
   await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
   expect(await editor.evaluate((element) => ({
     enableUnderline: (element as JigsawMdElement).settings.enableUnderline,
-  }))).toEqual({ enableUnderline: true })
+    allowImgTag: (element as JigsawMdElement).settings.allowImgTag,
+  }))).toEqual({ enableUnderline: true, allowImgTag: true })
   const errors = await editor.evaluate((element) => {
     const results: boolean[] = []
     try { Reflect.set(element, 'theme', 'sepia') } catch (error) { results.push(error instanceof TypeError) }
@@ -1594,7 +1596,7 @@ test('merges and validates settings atomically without exposing mutable state', 
     const copy = editor.settings
     copy.disabledFeatures.push('bold')
     const errors: boolean[] = []
-    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }, { theme: 'light', locale: 'bad_tag' }, { enableUnderline: 'yes' }]) {
+    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }, { theme: 'light', locale: 'bad_tag' }, { enableUnderline: 'yes' }, { allowImgTag: null }]) {
       try { Reflect.set(editor, 'settings', invalid) } catch (error) { errors.push(error instanceof TypeError) }
     }
     const saved = editor.settings
@@ -1603,9 +1605,9 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { saved, current: editor.settings, errors, inputs, events }
   })
   expect(result).toEqual({
-    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false },
-    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false },
-    errors: [true, true, true, true, true, true, true, true], inputs: 0, events: 0,
+    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false, allowImgTag: false },
+    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false, allowImgTag: false },
+    errors: [true, true, true, true, true, true, true, true, true], inputs: 0, events: 0,
   })
   const second = await page.evaluate(() => {
     const editor = document.createElement('jigsaw-md')
@@ -1617,8 +1619,8 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { settings, reconnected: editor.settings }
   })
   expect(second).toEqual({
-    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false },
-    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false },
+    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false, allowImgTag: false },
+    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false, allowImgTag: false },
   })
   await expect(page.locator('jigsaw-md').nth(1).getByRole('button', { name: 'Bold', exact: true })).toBeDisabled()
   await expect(page.locator('jigsaw-md').first().getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()
@@ -2099,7 +2101,7 @@ test('underline is stored as inline HTML, toggles with the shortcut and a full s
   await expect(button).toBeDisabled()
 })
 
-test('underline insertion is opt-in per instance while existing underlines remain removable', async ({ page }) => {
+test('underline insertion is opt-in per instance while existing underlines remain removable', async ({ page, browserName }) => {
   const host = page.locator('jigsaw-md').first()
   const editor = host.getByRole('textbox', { name: 'Markdown editor' })
   const button = host.locator('.toolbar [data-action="underline"]')
@@ -2121,7 +2123,7 @@ test('underline insertion is opt-in per instance while existing underlines remai
   await expect(button).toBeHidden()
   await expect(editor).toBeFocused()
   await host.getByRole('button', { name: 'Italic', exact: true }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(host.getByRole('button', { name: 'Strikethrough', exact: true })).toBeFocused()
   await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
   expect(await page.evaluate(() => {
@@ -2160,5 +2162,77 @@ test('pasted underline follows the opt-in without stripping other formatting', a
       element.dispatchEvent(event)
     })
     expect(await markdown(page)).toBe(enabled ? '<u>under</u> **bold**' : 'under **bold**')
+  }
+})
+
+test('image HTML notice follows dimensions and alignment, including existing images and locale changes', async ({ page }) => {
+  await setValue(page, '<img src="/pic.png" alt="Pic" width="120" align="center">')
+  await page.getByRole('textbox', { name: 'Markdown editor' }).locator('img').click()
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  const notice = page.locator('#image-dialog .image-html-notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('HTML tag')
+  const host = page.locator('jigsaw-md').first()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { allowImgTag: true } })
+  await expect(notice).toBeHidden()
+  expect(await page.evaluate(() => {
+    const second = document.createElement('jigsaw-md')
+    document.body.append(second)
+    const value = second.settings.allowImgTag
+    second.remove()
+    return value
+  })).toBe(false)
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { allowImgTag: false } })
+  await expect(notice).toBeVisible()
+  await page.getByLabel('Keep aspect ratio').uncheck()
+  await page.getByLabel('Width (pixels)').fill('')
+  await expect(notice).toBeVisible()
+  await page.getByLabel('Alignment', { exact: true }).selectOption('')
+  await expect(notice).toBeHidden()
+  await page.getByLabel('Height (pixels)').fill('10')
+  await expect(notice).toBeVisible()
+  await page.locator('jigsaw-md').first().evaluate((element) => { (element as JigsawMdElement).locale = 'nl' })
+  await expect(notice).toContainText('HTML-tag')
+  await page.getByLabel('Hoogte (pixels)').fill('')
+  await expect(notice).toBeHidden()
+  await page.getByLabel('Breedte (pixels)').fill('60')
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { allowImgTag: true } })
+  await expect(notice).toBeHidden()
+  await page.locator('#image-dialog [data-image="apply"]').click()
+  expect(await markdown(page)).toContain('width="60"')
+})
+
+test('image warning reserves its space at narrow widths in both themes and languages', async ({ page }) => {
+  const host = page.locator('jigsaw-md').first()
+  await page.setViewportSize({ width: 240, height: 1200 })
+  await page.getByRole('button', { name: 'Insert image' }).click()
+  const dialog = page.locator('#image-dialog')
+  const notice = dialog.locator('.image-html-notice')
+  for (const [theme, locale, widthLabel] of [['light', 'en', 'Width (pixels)'], ['dark', 'nl', 'Breedte (pixels)']] as const) {
+    await host.evaluate((element, settings) => { (element as JigsawMdElement).settings = settings }, { theme, locale })
+    const width = page.getByLabel(widthLabel)
+    await width.fill('')
+    const before = await dialog.evaluate((element) => ({ height: element.getBoundingClientRect().height, content: element.scrollHeight }))
+    await width.fill('10')
+    await expect(notice).toBeVisible()
+    const after = await dialog.evaluate((element) => ({ height: element.getBoundingClientRect().height, content: element.scrollHeight }))
+    expect(after).toEqual(before)
+    const colors = await notice.evaluate((element) => ({
+      foreground: getComputedStyle(element).color,
+      background: getComputedStyle(element).backgroundColor,
+    }))
+    const luminance = (color: string) => {
+      const channels = color.match(/\d+/g)!.slice(0, 3).map((value) => {
+        const channel = Number(value) / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    }
+    const light = luminance(colors.foreground)
+    const dark = luminance(colors.background)
+    expect((Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05)).toBeGreaterThanOrEqual(4.5)
+    await host.evaluate((element) => { (element as JigsawMdElement).settings = { allowImgTag: true } })
+    expect(await dialog.evaluate((element) => ({ height: element.getBoundingClientRect().height, content: element.scrollHeight }))).toEqual(before)
+    await host.evaluate((element) => { (element as JigsawMdElement).settings = { allowImgTag: false } })
   }
 })

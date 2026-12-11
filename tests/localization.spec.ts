@@ -130,7 +130,7 @@ test('changes the language from Settings without losing focus, content, or insta
     return { locale: editor.locale, settings: editor.settings, markdown: editor.getMarkdown() }
   })).toEqual({
     locale: 'fr-CA',
-    settings: { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'fr-CA', enableUnderline: false },
+    settings: { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'fr-CA', enableUnderline: false, allowImgTag: false },
     markdown: 'Document!',
   })
   expect(await second.evaluate((element) => {
@@ -139,8 +139,8 @@ test('changes the language from Settings without losing focus, content, or insta
   }))
     .toEqual({ locale: 'en', settings: 'en' })
   expect(await page.evaluate(() => (window as unknown as { languageEvents: unknown[] }).languageEvents)).toEqual([
-    { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'nl', enableUnderline: false, bubbles: true, composed: true },
-    { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'fr-CA', enableUnderline: false, bubbles: true, composed: true },
+    { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'nl', enableUnderline: false, allowImgTag: false, bubbles: true, composed: true },
+    { theme: 'dark', spellcheck: true, disabledFeatures: ['image'], locale: 'fr-CA', enableUnderline: false, allowImgTag: false, bubbles: true, composed: true },
   ])
   expect(await page.evaluate(() => (window as unknown as { languageInputs(): number }).languageInputs())).toBe(1)
   await first.getByRole('button', { name: 'Close dialog' }).click()
