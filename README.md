@@ -34,6 +34,8 @@ Once published, install the package with `npm install @soesah/jigsaw-md`, or ins
 
 Alternatively, [build this repository](#development) and import `dist/jigsaw-md.js` as a browser module. Importing the module registers the custom element. The package also exports `JigsawMdElement` and TypeScript types.
 
+TypeScript can resolve the package's types with `moduleResolution: "node"` as well as `"bundler"`. The runtime package remains an ES module and requires an ES module-compatible bundler.
+
 ## API
 
 | API | Description |

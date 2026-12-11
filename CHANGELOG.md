@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Link text now uses the full selection when it extends beyond an existing link.
+- TypeScript can resolve the package's declarations with legacy `moduleResolution: "node"`.
 
 ## [1.1.0] - 2026-12-10
 

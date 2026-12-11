@@ -56,7 +56,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      - run: node --test scripts/release.test.mjs
+      - run: node --test scripts/release.test.mjs scripts/package-types.test.mjs
       - run: npx playwright install --with-deps
       - run: npm test
       - name: Pack and verify

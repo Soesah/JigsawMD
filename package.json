@@ -8,6 +8,7 @@
     "url": "https://github.com/Soesah/JigsawMD.git"
   },
   "type": "module",
+  "types": "./dist/index.d.ts",
   "files": [
     "dist",
     "CHANGELOG.md",
