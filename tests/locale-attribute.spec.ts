@@ -118,8 +118,8 @@ test('reflects properties and Settings while keeping instances and programmatic 
   await first.getByLabel('Appearance').selectOption('light')
   await expect(first).not.toHaveAttribute('locale')
   expect(await page.evaluate(() => (window as unknown as { localeSettingsEvents: unknown[] }).localeSettingsEvents)).toEqual([
-    { theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'nl' },
-    { theme: 'light', spellcheck: true, disabledFeatures: [], locale: 'en' },
+    { theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'nl', enableUnderline: false },
+    { theme: 'light', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false },
   ])
   expect(await second.evaluate((element) => (element as JigsawMdElement).locale)).toBe('en')
   await first.evaluate((element) => { (element as JigsawMdElement).locale = 'en' })

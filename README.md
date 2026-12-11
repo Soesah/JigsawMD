@@ -45,7 +45,7 @@ Alternatively, [build this repository](#development) and import `dist/jigsaw-md.
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
 | `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
-| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale }`, emitted when a user changes a preference in Settings. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale, enableUnderline }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -81,12 +81,15 @@ const editor = document.querySelector('jigsaw-md')!
 editor.theme = 'dark'
 editor.editorSpellcheck = false
 editor.settings = { disabledFeatures: ['image', 'table'] }
+editor.settings = { enableUnderline: true }
 editor.addEventListener('settings-change', (event) => {
   console.log(event.detail.theme, event.detail.spellcheck, event.detail.disabledFeatures, event.detail.locale)
 })
 ```
 
-The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en' }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list, removes duplicates, and `[]` re-enables all features. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list and removes duplicates. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+
+Underline insertion is opt-in per instance via `settings = { enableUnderline: true }`; the toolbar button is hidden otherwise. Adding `underline` to `disabledFeatures` still prevents insertion even when enabled; clearing that list does not opt in. Existing underlines remain intact and can be removed with Ctrl/Cmd+U. Source mode and host-provided values can still contain underline; this is an editing preference, not a security boundary.
 
 Supported `disabledFeatures` identifiers are `bold`, `italic`, `underline`, `strike`, `inline-code`, `heading`, `bullet-list`, `ordered-list`, `blockquote`, `code-block`, `link`, `image`, and `table`. Disabled features cannot be newly inserted using toolbar controls, supported keyboard or Markdown typing shortcuts, or rich-text paste. Paste retains usable text, including image alt text, rather than inserting disabled structures. Existing formatting can be removed; existing links can be edited or removed, and an existing image's alt text can be edited without replacing its URL. Disabling links or images closes an open picker and invalidates pending requests. Disabled controls remain visible but unavailable except for these existing-content operations.
 

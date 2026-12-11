@@ -1543,8 +1543,8 @@ test('emits typed user settings changes, preserves host semantics, and isolates 
   await first.getByLabel('Appearance').selectOption('light')
   await first.getByLabel('Enable spellcheck').check()
   expect(await page.evaluate(() => (window as unknown as { settingsEvents: unknown[] }).settingsEvents)).toEqual([
-    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], locale: 'en', bubbles: true, composed: true },
-    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], locale: 'en', bubbles: true, composed: true },
+    { theme: 'light', spellcheck: false, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, bubbles: true, composed: true },
+    { theme: 'light', spellcheck: true, disabledFeatures: ['image'], locale: 'en', enableUnderline: false, bubbles: true, composed: true },
   ])
   expect(await first.evaluate((element) => ({ theme: (element as JigsawMdElement).theme, spellcheck: (element as JigsawMdElement).editorSpellcheck }))).toEqual({ theme: 'light', spellcheck: true })
   await expect(first.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'true')
@@ -1562,7 +1562,7 @@ test('supports settings assigned before registration and rejects invalid prefere
   await page.route('**/settings-pre-upgrade', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<jigsaw-md></jigsaw-md>
-      <script>const e = document.querySelector('jigsaw-md'); e.settings = {theme: 'light', disabledFeatures: ['image']}; e.theme = 'dark'; e.editorSpellcheck = false</script>
+      <script>const e = document.querySelector('jigsaw-md'); e.settings = {theme: 'light', disabledFeatures: ['image'], enableUnderline: true}; e.theme = 'dark'; e.editorSpellcheck = false</script>
       <script type="module" src="/src/index.ts"></script>`,
   }))
   await page.goto('/settings-pre-upgrade')
@@ -1570,6 +1570,9 @@ test('supports settings assigned before registration and rejects invalid prefere
   await expect(editor).toHaveAttribute('data-color-scheme', 'dark')
   await expect(page.locator('#image-dialog [data-image="apply"]')).toBeDisabled()
   await expect(page.getByRole('textbox', { name: 'Markdown editor' })).toHaveAttribute('spellcheck', 'false')
+  expect(await editor.evaluate((element) => ({
+    enableUnderline: (element as JigsawMdElement).settings.enableUnderline,
+  }))).toEqual({ enableUnderline: true })
   const errors = await editor.evaluate((element) => {
     const results: boolean[] = []
     try { Reflect.set(element, 'theme', 'sepia') } catch (error) { results.push(error instanceof TypeError) }
@@ -1591,7 +1594,7 @@ test('merges and validates settings atomically without exposing mutable state', 
     const copy = editor.settings
     copy.disabledFeatures.push('bold')
     const errors: boolean[] = []
-    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }, { theme: 'light', locale: 'bad_tag' }]) {
+    for (const invalid of [null, { theme: 'light', disabledFeatures: ['unknown'] }, { spellcheck: 1 }, { extra: true }, { theme: undefined }, { disabledFeatures: Array(1) }, { theme: 'light', locale: 'bad_tag' }, { enableUnderline: 'yes' }]) {
       try { Reflect.set(editor, 'settings', invalid) } catch (error) { errors.push(error instanceof TypeError) }
     }
     const saved = editor.settings
@@ -1600,9 +1603,9 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { saved, current: editor.settings, errors, inputs, events }
   })
   expect(result).toEqual({
-    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'], locale: 'en' },
-    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'], locale: 'en' },
-    errors: [true, true, true, true, true, true, true], inputs: 0, events: 0,
+    saved: { theme: 'dark', spellcheck: false, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false },
+    current: { theme: 'light', spellcheck: true, disabledFeatures: ['image', 'table'], locale: 'en', enableUnderline: false },
+    errors: [true, true, true, true, true, true, true, true], inputs: 0, events: 0,
   })
   const second = await page.evaluate(() => {
     const editor = document.createElement('jigsaw-md')
@@ -1614,8 +1617,8 @@ test('merges and validates settings atomically without exposing mutable state', 
     return { settings, reconnected: editor.settings }
   })
   expect(second).toEqual({
-    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en' },
-    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en' },
+    settings: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false },
+    reconnected: { theme: 'system', spellcheck: true, disabledFeatures: ['bold'], locale: 'en', enableUnderline: false },
   })
   await expect(page.locator('jigsaw-md').nth(1).getByRole('button', { name: 'Bold', exact: true })).toBeDisabled()
   await expect(page.locator('jigsaw-md').first().getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()
@@ -1629,7 +1632,7 @@ test('blocks disabled controls and typing shortcuts while allowing removal and u
   await page.keyboard.press('End')
   await page.keyboard.type('!')
   await host.evaluate((element) => {
-    ;(element as JigsawMdElement).settings = { disabledFeatures: [
+    ;(element as JigsawMdElement).settings = { enableUnderline: true, disabledFeatures: [
       'bold', 'italic', 'underline', 'strike', 'inline-code', 'heading', 'bullet-list', 'ordered-list',
       'blockquote', 'code-block', 'link', 'image', 'table',
     ] }
@@ -2077,6 +2080,7 @@ test('shows a custom chevron on dialog selects while keeping them native and key
 })
 
 test('underline is stored as inline HTML, toggles with the shortcut and a full selection, and can be disabled', async ({ page }) => {
+  await page.locator('jigsaw-md').first().evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
   await setValue(page, 'plain <u>under</u> text')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })
   await expect(editor.locator('u')).toHaveText('under')
@@ -2093,4 +2097,68 @@ test('underline is stored as inline HTML, toggles with the shortcut and a full s
   expect(await markdown(page)).toBe('word')
   await page.locator('jigsaw-md').first().evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['underline'] } })
   await expect(button).toBeDisabled()
+})
+
+test('underline insertion is opt-in per instance while existing underlines remain removable', async ({ page }) => {
+  const host = page.locator('jigsaw-md').first()
+  const editor = host.getByRole('textbox', { name: 'Markdown editor' })
+  const button = host.locator('.toolbar [data-action="underline"]')
+  await setValue(page, 'word')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await expect(button).toBeHidden()
+  await page.keyboard.press('ControlOrMeta+U')
+  expect(await markdown(page)).toBe('word')
+  expect(await editor.evaluate((element) => element.dispatchEvent(new InputEvent('beforeinput', {
+    bubbles: true, cancelable: true, inputType: 'formatUnderline',
+  })))).toBe(false)
+  expect(await markdown(page)).toBe('word')
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
+  await expect(button).toBeVisible()
+  await expect(button).toBeEnabled()
+  await button.focus()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: false } })
+  await expect(button).toBeHidden()
+  await expect(editor).toBeFocused()
+  await host.getByRole('button', { name: 'Italic', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(host.getByRole('button', { name: 'Strikethrough', exact: true })).toBeFocused()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
+  expect(await page.evaluate(() => {
+    const second = document.createElement('jigsaw-md')
+    document.body.append(second)
+    const value = second.settings.enableUnderline
+    second.remove()
+    return value
+  })).toBe(false)
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['underline'] } })
+  await expect(button).toBeDisabled()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: false, disabledFeatures: [] } })
+  await expect(button).toBeHidden()
+  await setValue(page, '<u>existing</u>')
+  expect(await markdown(page)).toBe('<u>existing</u>')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('ControlOrMeta+U')
+  expect(await markdown(page)).toBe('existing')
+  expect(await host.evaluate((element) => (element as JigsawMdElement).settings.enableUnderline)).toBe(false)
+})
+
+test('pasted underline follows the opt-in without stripping other formatting', async ({ page }) => {
+  const host = page.locator('jigsaw-md').first()
+  const editor = host.getByRole('textbox', { name: 'Markdown editor' })
+  for (const enabled of [false, true]) {
+    await host.evaluate((element, value) => { (element as JigsawMdElement).settings = { enableUnderline: value } }, enabled)
+    await setValue(page, '')
+    await editor.click()
+    await editor.evaluate((element) => {
+      const clipboard = new DataTransfer()
+      clipboard.setData('text/html', '<p><u>under</u> <strong>bold</strong></p>')
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: clipboard })
+      element.dispatchEvent(event)
+    })
+    expect(await markdown(page)).toBe(enabled ? '<u>under</u> **bold**' : 'under **bold**')
+  }
 })

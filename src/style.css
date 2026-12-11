@@ -80,6 +80,7 @@ button[aria-pressed="true"] { background: var(--selected); border-color: var(--s
 button.menu-trigger.active { background: var(--selected); border-color: var(--selected-border); }
 button:disabled { opacity: .42; cursor: not-allowed; }
 .toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 4px 6px; }
+.toolbar button[hidden] { display: none; }
 .toolbar .brand { display: block; width: 28px; height: 28px; flex: none; }
 .toolbar .brand-trigger { padding: 2px; }
 .toolbar .brand-wrap { display: flex; margin-inline-start: 0; margin-inline-end: 6px; }

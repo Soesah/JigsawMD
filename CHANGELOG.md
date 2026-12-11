@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Underline insertion is now opt-in via `settings.enableUnderline`; the toolbar button is hidden by default and existing underlined content is preserved.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

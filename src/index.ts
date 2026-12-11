@@ -221,6 +221,7 @@ export class JigsawMdElement extends HTMLElement {
   private themeValue: Theme = 'system'
   private spellcheckValue = true
   private disabledFeatures = new Set<EditorFeature>()
+  private underlineEnabled = false
   private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
@@ -256,7 +257,7 @@ export class JigsawMdElement extends HTMLElement {
           </div>
           <div class="toolbar-group" role="group" data-i18n-aria="inlineGroup">
             ${controls.slice(0, 5).map(({ action, label, toggle }) =>
-              `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}>${icon(action)}</button>`).join('')}
+              `<button type="button" data-action="${action}" data-i18n-aria="${label}" data-i18n-title="${label}"${toggle ? ' aria-pressed="false"' : ''}${action === 'underline' ? ' hidden' : ''}>${icon(action)}</button>`).join('')}
             <button type="button" data-action="link" data-i18n-aria="link" data-i18n-title="link">${icon('link')}</button>
             <div class="menu-wrap">
               <button type="button" class="menu-trigger" data-menu="heading" data-i18n-aria="heading" data-i18n-title="heading"
@@ -401,7 +402,8 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = new EditorEngine(this.editorNode, () => {
       this.pendingValue = this.getMarkdown()
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-    }, () => this.updateControls(), (feature) => this.disabledFeatures.has(feature))
+    }, () => this.updateControls(), (feature) =>
+      this.disabledFeatures.has(feature) || (feature === 'underline' && !this.underlineEnabled))
     this.engine.setMarkdown(this.pendingValue)
     if (this.sourceView) {
       this.sourceNode.value = this.pendingValue
@@ -768,7 +770,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private currentSettings(): EditorSettings {
-    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale }
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale, enableUnderline: this.underlineEnabled }
   }
 
   set settings(value: Partial<EditorSettings>) {
@@ -777,13 +779,14 @@ export class JigsawMdElement extends HTMLElement {
 
   private applySettings(value: Partial<EditorSettings>, reflectLocale = true): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
-    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale'].includes(key))) {
+    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale', 'enableUnderline'].includes(key))) {
       throw new TypeError('settings contains an unknown property.')
     }
     if ('theme' in value && value.theme !== 'system' && value.theme !== 'light' && value.theme !== 'dark') {
       throw new TypeError('theme must be system, light, or dark.')
     }
     if ('spellcheck' in value && typeof value.spellcheck !== 'boolean') throw new TypeError('spellcheck must be a boolean.')
+    if ('enableUnderline' in value && typeof value.enableUnderline !== 'boolean') throw new TypeError('enableUnderline must be a boolean.')
     if ('disabledFeatures' in value && (!Array.isArray(value.disabledFeatures) ||
         Array.from(value.disabledFeatures).some((feature) => !features.includes(feature)))) {
       throw new TypeError('disabledFeatures must be an array of supported feature identifiers.')
@@ -801,6 +804,10 @@ export class JigsawMdElement extends HTMLElement {
     if (disabled.has('image') && !this.disabledFeatures.has('image')) this.imageDialog.close()
     this.themeValue = value.theme ?? this.themeValue
     this.spellcheckValue = value.spellcheck ?? this.spellcheckValue
+    this.underlineEnabled = value.enableUnderline ?? this.underlineEnabled
+    const underline = this.toolbar.querySelector<HTMLButtonElement>('[data-action="underline"]')!
+    if (!this.underlineEnabled && this.shadowRoot?.activeElement === underline) this.editorNode.focus()
+    underline.hidden = !this.underlineEnabled
     this.disabledFeatures = disabled
     this.localization.locale = locale
     this.editorNode.spellcheck = this.spellcheckValue
