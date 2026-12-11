@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Underline insertion is now opt-in via `settings.enableUnderline`; the toolbar button is hidden by default and existing underlined content is preserved.
 - The image dialog indicates when dimensions or alignment require an HTML image tag; `settings.allowImgTag` suppresses the notice.
 
+### Fixed
+
+- Link text now uses the full selection when it extends beyond an existing link.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

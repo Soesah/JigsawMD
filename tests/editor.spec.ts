@@ -192,6 +192,96 @@ test('formats a selection, creates links, and supports undo and redo', async ({ 
   expect(await markdown(page)).toContain('[Edited label](https://example.com)')
 })
 
+test('prefills the standard link dialog from the selected formatted text', async ({ page }) => {
+  await setValue(page, 'hello **world**')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await expect(page.getByLabel('Link text')).toHaveValue('hello world')
+  await page.getByLabel('Link URL').fill('/greeting')
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
+  expect(await markdown(page)).toBe('[hello **world**](/greeting)')
+})
+
+test('prefills link text after double-clicking a word and clicking the toolbar', async ({ page }) => {
+  await setValue(page, 'before selected after')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  const point = await editor.evaluate((element) => {
+    const text = element.querySelector('p')!.firstChild!
+    const range = document.createRange()
+    range.setStart(text, 7)
+    range.setEnd(text, 15)
+    const rect = range.getBoundingClientRect()
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  })
+  await page.mouse.dblclick(point.x, point.y)
+  await page.getByRole('button', { name: 'Edit link' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit link' })).toBeVisible()
+  await expect(page.getByLabel('Link text')).toHaveValue('selected')
+  await page.getByLabel('Link URL').fill('/selected')
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
+  expect(await markdown(page)).toBe('before [selected](/selected) after')
+})
+
+test('prefills link text after mouse selection and keyboard toolbar activation', async ({ page }) => {
+  await setValue(page, 'before selected words after')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  const points = await editor.evaluate((element) => {
+    const text = element.querySelector('p')!.firstChild!
+    const bounds = (start: number, end: number) => {
+      const range = document.createRange()
+      range.setStart(text, start)
+      range.setEnd(text, end)
+      const rect = range.getBoundingClientRect()
+      return { x: rect.x, y: rect.y + rect.height / 2, right: rect.right }
+    }
+    return { start: bounds(7, 8), end: bounds(20, 21) }
+  })
+  await page.mouse.move(points.start.x + 1, points.start.y)
+  await page.mouse.down()
+  await page.mouse.move(points.end.right - 1, points.end.y, { steps: 10 })
+  await page.mouse.up()
+  const button = page.getByRole('button', { name: 'Edit link' })
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Link text')).toHaveValue('selected words')
+  await page.getByLabel('Link URL').fill('/selected')
+  await page.locator('#link-dialog [data-dialog="submit"]').click()
+  expect(await markdown(page)).toBe('before [selected words](/selected) after')
+})
+
+test('prefills a new link from a selection extending beyond an existing link', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  for (const label of ['', 'replacement']) {
+    await setValue(page, '[he**llo**](/old) world')
+    const points = await editor.evaluate((element) => {
+      const text = element.querySelector('a strong')!.firstChild!
+      const after = element.querySelector('p')!.lastChild!
+      const bounds = (node: Node, start: number, end: number) => {
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, end)
+        const rect = range.getBoundingClientRect()
+        return { x: rect.x, y: rect.y + rect.height / 2, right: rect.right }
+      }
+      return { start: bounds(text, 0, 1), end: bounds(after, 5, 6) }
+    })
+    await page.mouse.move(points.start.x + 1, points.start.y)
+    await page.mouse.down()
+    await page.mouse.move(points.end.right - 1, points.end.y, { steps: 10 })
+    await page.mouse.up()
+    await page.getByRole('button', { name: 'Edit link' }).click()
+    await expect(page.getByLabel('Link text')).toHaveValue('llo world')
+    await expect(page.getByLabel('Link URL')).toHaveValue('')
+    if (label) await page.getByLabel('Link text').fill(label)
+    await page.getByLabel('Link URL').fill('/new')
+    await page.locator('#link-dialog [data-dialog="submit"]').click()
+    await expect(editor.locator('a a')).toHaveCount(0)
+    expect(await markdown(page)).toBe(label ? '[he](/old)[replacement](/new)' : '[he](/old)[**llo** world](/new)')
+  }
+})
+
 test('discovers specific links asynchronously without blocking the standard flow', async ({ page }) => {
   await installLinkProvider(page)
   await page.getByRole('button', { name: 'Edit link' }).click()
@@ -240,6 +330,7 @@ test('selected editor text takes precedence over specific link labels', async ({
   await page.getByRole('textbox', { name: 'Markdown editor' }).click()
   await page.keyboard.press('ControlOrMeta+A')
   await openSpecificLinks(page)
+  await expect(page.getByLabel('Link text')).toHaveValue('Selected words')
   await page.evaluate(() => window.linkRequests[0].resolve([{ text: 'Provider label', url: '/selected' }]))
   await page.getByRole('button', { name: 'Provider label (/selected)', exact: true }).click()
   await expect(page.getByLabel('Link text')).toHaveValue('Selected words')

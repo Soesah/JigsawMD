@@ -827,19 +827,23 @@ export class EditorEngine {
         range.deleteContents()
         link.textContent = text || url.trim()
       }
-      else link.append(range.extractContents())
+      else {
+        const content = range.extractContents()
+        for (const nested of content.querySelectorAll('a')) nested.replaceWith(...nested.childNodes)
+        link.append(content)
+      }
       range.insertNode(link)
       this.caret(link, true)
     })
   }
 
   linkUrl(): string {
-    return closest(this.savedRange?.startContainer ?? null, 'a', this.root)?.getAttribute('href') ?? ''
+    return closest(this.savedRange?.commonAncestorContainer ?? null, 'a', this.root)?.getAttribute('href') ?? ''
   }
 
   linkText(): string {
     const range = this.savedRange
-    const existing = closest(range?.startContainer ?? null, 'a', this.root)
+    const existing = closest(range?.commonAncestorContainer ?? null, 'a', this.root)
     return existing?.textContent ?? range?.toString() ?? ''
   }
 

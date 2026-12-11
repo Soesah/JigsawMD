@@ -133,7 +133,7 @@ Locale and dictionary changes update the UI, accessible labels, and current edit
 
 ### Specific/custom links
 
-The standard manual link dialog works without a provider. Respond with `true` to `link-dialog-open` to show Standard and Specific tabs; no response or `false` leaves only the standard flow. Availability may resolve asynchronously without blocking manual entry.
+The standard manual link dialog works without a provider and prefills the link text from the editor selection. Respond with `true` to `link-dialog-open` to show Standard and Specific tabs; no response or `false` leaves only the standard flow. Availability may resolve asynchronously without blocking manual entry.
 
 ```ts
 import '@soesah/jigsaw-md'
