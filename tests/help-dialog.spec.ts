@@ -89,7 +89,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
     ['heading', '[data-menu="heading"]'], ['bullet-list', '[data-action="bullet-list"]'],
     ['ordered-list', '[data-action="ordered-list"]'], ['table', '[data-menu="table"]'],
     ['image', '[data-action="image"]'], ['quote', '[data-action="quote"]'],
-    ['code-block', '[data-action="code-block"]'], ['link', '[data-action="link"]'],
+    ['code-block', '[data-menu="code-block"]'], ['link', '[data-action="link"]'],
     ['undo', '[data-action="undo"]'], ['redo', '[data-action="redo"]'], ['find-replace', '[data-find-open]'],
   ]
   const illustrations = await host.evaluate((element, mappings) => {

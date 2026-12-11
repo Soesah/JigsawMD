@@ -57,7 +57,7 @@ export class HelpDialog {
     const button = (name: string): string => {
       if (name === 'brand') return `<img src="${logo}" alt="" width="28" height="28">`
       if (name === 'submit') return '<span data-i18n="save"></span>'
-      return icon(name) + (name === 'heading' || name === 'table' ? icon('chevron') : '')
+      return icon(name) + (name === 'heading' || name === 'table' || name === 'code-block' ? icon('chevron') : '')
     }
     this.element.id = 'help-dialog'
     this.element.setAttribute('aria-labelledby', 'help-title')

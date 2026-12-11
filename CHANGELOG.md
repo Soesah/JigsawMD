@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Code-block language options now appear in the Code block dropdown instead of expanding the editor toolbar; choose a language before insertion or change an existing block's language.
 - Underline insertion is now opt-in via `settings.enableUnderline`; the toolbar button is hidden by default and existing underlined content is preserved.
 - The image dialog indicates when dimensions or alignment require an HTML image tag; `settings.allowImgTag` suppresses the notice.
 

@@ -464,10 +464,11 @@ export class EditorEngine {
     return false
   }
 
-  private replaceBlock(block: HTMLElement, tag: string): void {
+  private replaceBlock(block: HTMLElement, tag: string, language = ''): void {
     const replacement = document.createElement(tag)
     if (tag === 'pre') {
       const code = document.createElement('code')
+      if (language) code.classList.add(`language-${language}`)
       code.textContent = block.textContent ?? ''
       if (!code.hasChildNodes()) code.append(document.createElement('br'))
       replacement.append(code)
@@ -616,8 +617,9 @@ export class EditorEngine {
     }
   }
 
-  action(action: EditorAction): void {
+  action(action: EditorAction, codeLanguage = ''): void {
     if (!this.canPerform(action)) return
+    if (action === 'code-block' && codeLanguage && !/^[\w+-]+$/.test(codeLanguage)) throw new LocalizedError('errorCodeLanguage')
     this.transact((range) => {
       const inline = inlineTags[action]
       if (inline) return this.formatInline(range, inline, this.disabled(actionFeature(action)))
@@ -653,7 +655,7 @@ export class EditorEngine {
         if (tag === 'pre' && block.localName === 'pre' && this.disabled('inline-code')) {
           for (const code of block.querySelectorAll('code')) code.replaceWith(...code.childNodes)
         }
-        this.replaceBlock(block, block.localName === tag ? 'p' : tag)
+        this.replaceBlock(block, block.localName === tag ? 'p' : tag, action === 'code-block' ? codeLanguage : '')
       }
     })
   }
