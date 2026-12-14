@@ -31,6 +31,7 @@ export class ImageDialog {
   private readonly url: HTMLInputElement
   private readonly alt: HTMLInputElement
   private readonly error: MessageSlot
+  private readonly uploadFailure: HTMLElement
   private readonly choose: HTMLButtonElement
   private readonly apply: HTMLButtonElement
   private readonly tabs: HTMLElement
@@ -104,7 +105,10 @@ export class ImageDialog {
           <p class="image-html-notice-placeholder" data-i18n="imageHtmlNotice" aria-hidden="true"></p>
           <p class="image-html-notice" role="status" data-i18n="imageHtmlNotice" hidden></p>
         </div>
-        <p class="error" role="alert"></p>
+        <div role="alert">
+          <p class="error"></p>
+          <p class="image-upload-failure" data-i18n="imageUploadRetry" hidden></p>
+        </div>
         <div class="buttons">
           <button type="submit" data-image="apply" data-i18n="insertImageAction"></button>
         </div>
@@ -112,6 +116,7 @@ export class ImageDialog {
     this.url = this.element.querySelector('#image-url')!
     this.alt = this.element.querySelector('#image-alt')!
     this.error = new MessageSlot(this.element.querySelector('.error')!, options.localization)
+    this.uploadFailure = this.element.querySelector('.image-upload-failure')!
     this.choose = this.element.querySelector('[data-image="choose"]')!
     this.apply = this.element.querySelector('[data-image="apply"]')!
     this.tabs = this.element.querySelector('.image-tabs')!
@@ -220,6 +225,7 @@ export class ImageDialog {
     localizeTree(apply, this.options.localization)
     this.updatePreview()
     this.error.clear()
+    this.uploadFailure.hidden = true
     this.options.clearError()
     const session = {}
     this.session = session
@@ -348,6 +354,7 @@ export class ImageDialog {
     this.results.replaceChildren()
     this.options.clearError()
     this.error.clear()
+    this.uploadFailure.hidden = true
     this.searchStatus.set('searchingImages')
     try {
       const images = await requestResponse<CustomImage[]>(this.element, 'image-search', { query: this.search.value })
@@ -401,6 +408,7 @@ export class ImageDialog {
     this.searchRequest = null
     this.options.clearError()
     this.error.clear()
+    this.uploadFailure.hidden = true
     this.options.onStateChange()
     try {
       const url = await callback()
@@ -414,7 +422,10 @@ export class ImageDialog {
       this.url.value = url.trim()
       this.updatePreview()
     } catch (cause) {
-      if (this.request === request) this.reportError(cause)
+      if (this.request === request) {
+        this.uploadFailure.hidden = false
+        this.reportError(cause)
+      }
     } finally {
       if (this.request === request) {
         this.request = null

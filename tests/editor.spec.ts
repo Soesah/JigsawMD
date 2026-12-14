@@ -894,7 +894,14 @@ test('uses the host image callback and reports failures', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.getByRole('button', { name: 'Choose or upload image' }).click()
   await expect(page.locator('#image-dialog .error')).toHaveText('Upload failed')
+  await expect(page.locator('#image-dialog [role="alert"]')).toContainText('Try choosing the image again.')
   expect(await page.evaluate(() => (window as unknown as { imageError: string }).imageError)).toBe('Upload failed')
+  await page.getByLabel('Alt text').fill('Kept on retry')
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).selectImage = () => '/retry.png' })
+  await page.getByRole('button', { name: 'Choose or upload image' }).click()
+  await expect(page.getByLabel('Image URL')).toHaveValue('/retry.png')
+  await expect(page.getByLabel('Alt text')).toHaveValue('Kept on retry')
+  await expect(page.locator('#image-dialog .image-upload-failure')).toBeHidden()
 })
 
 test('opens the image dialog without providers and retains the standard upload flow', async ({ page }) => {
