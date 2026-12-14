@@ -174,6 +174,8 @@ input:focus-visible, select:focus-visible, .editor:focus-visible, .source-editor
 dialog { min-width: min(420px, calc(100vw - 2rem)); max-width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--border); border-radius: 8px; padding: 20px; color: var(--foreground); background: var(--background); }
 dialog::backdrop { background: #0007; }
 dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+dialog form > label[for] + input, dialog form > label[for] + select,
+#link-specific-panel > label[for] + input, #image-specific-panel > label[for] + input { margin-block-start: -6px; }
 dialog .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
 dialog .dialog-header h3 { min-width: 0; margin: 0; font-size: 1.17em; overflow-wrap: anywhere; }
 dialog .dialog-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; padding: 6px; }
@@ -181,6 +183,7 @@ dialog .dialog-close svg { display: block; width: 18px; height: 18px; }
 dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 8px; border: 1px solid var(--input-border); border-radius: 5px; color: var(--input-foreground); background: var(--input-background); color-scheme: light; }
 dialog input::placeholder, .source-editor::placeholder { color: var(--input-placeholder); opacity: 1; }
 dialog .checkbox-label { display: flex; gap: 8px; align-items: center; }
+dialog form > :not(.checkbox-label) + .checkbox-label { margin-block-start: 4px; }
 dialog .about-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 dialog .about-content { position: relative; }
 dialog .about-content p { margin: 0; }
@@ -253,8 +256,10 @@ dialog .image-size-row input[type="number"] { width: 100%; box-sizing: border-bo
 }
 .editor input[type="checkbox"]:focus-visible, dialog input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .editor input[type="checkbox"]:disabled, dialog input[type="checkbox"]:disabled { opacity: .6; cursor: default; }
+dialog input[type="checkbox"] { inline-size: 1.5em; block-size: 1.5em; margin-left: 0; }
 @media (forced-colors: active) {
   .editor input[type="checkbox"], dialog input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; inline-size: 1.25em; block-size: 1.25em; border: revert; background: revert; }
+  dialog input[type="checkbox"] { inline-size: 1.5em; block-size: 1.5em; }
 }
 dialog select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
