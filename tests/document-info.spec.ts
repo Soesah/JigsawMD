@@ -20,6 +20,7 @@ test('counts document text, code, and image descriptions without markup or URLs'
       contentType: 'image/png',
       body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAADUlEQVR4nGNgGAWkAwABNgABVtF/yAAAAABJRU5ErkJggg==', 'base64'),
     })
+
   })
   await page.goto('/')
   await setDocument(page, [
@@ -49,6 +50,37 @@ test('counts document text, code, and image descriptions without markup or URLs'
   await expect(dialog.locator('.document-no-guidance')).toBeVisible()
   expect(requests).toBe(1)
   expect(await page.locator('jigsaw-md').evaluate((element) => (element as JigsawMdElement).getMarkdown())).toBe(before)
+})
+
+test('shows an optional live count using document info semantics in both modes', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('jigsaw-md')
+  const count = host.locator('.live-word-count')
+  await expect(count).toBeHidden()
+  await setDocument(page, '# Hello **world**\n\n![cute cat](/cat.png)')
+  await host.evaluate((element) => { (element as JigsawMdElement).showWordCount = true })
+  await expect(count).toHaveText('Word count: 4')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await editor.locator('h1').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' again')
+  await expect(count).toHaveText('Word count: 5')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect(count).toHaveText('Word count: 4')
+  await page.evaluate(() => document.body.append(document.createElement('jigsaw-md')))
+  await expect(page.locator('jigsaw-md').nth(1).locator('.live-word-count')).toBeHidden()
+  await page.locator('jigsaw-md').nth(1).evaluate((element) => element.remove())
+  await openInfo(page)
+  await expect(page.locator('.document-word-count')).toHaveText(await count.textContent() ?? '')
+  await page.getByRole('dialog', { name: 'Document info' }).getByRole('button', { name: 'Close dialog' }).click()
+  await page.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Markdown source' }).click()
+  await page.getByRole('textbox', { name: 'Markdown source editor' }).fill('# One two three')
+  await expect(count).toHaveText('Word count: 3')
+  await host.evaluate((element) => { (element as JigsawMdElement).locale = 'nl' })
+  await expect(count).toHaveText('Aantal woorden: 3')
+  await host.evaluate((element) => { (element as JigsawMdElement).showWordCount = false })
+  await expect(count).toBeHidden()
 })
 
 test('reports only the requested heading checks using the actual H1–H6 structure', async ({ page }) => {

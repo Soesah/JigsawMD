@@ -54,6 +54,7 @@ const html = markdownToHtml('# Hello\n\nSome **Markdown**.')
 | `getMarkdown(): string` | Return the current Markdown. |
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
+| `showWordCount: boolean` | Show a live word count per instance; defaults to `false`. Uses the same rendered-content counting rules as Document info, including in source mode. |
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
 | `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |

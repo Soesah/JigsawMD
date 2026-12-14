@@ -33,7 +33,7 @@ function readableText(root: Node): string {
   return parts.join('')
 }
 
-function inspectDocument(root: HTMLElement): DocumentInfo {
+export function countDocumentWords(root: HTMLElement): { words: number; approximate: boolean } {
   const text = readableText(root)
   const approximate = typeof Intl.Segmenter !== 'function'
   let words = 0
@@ -45,6 +45,11 @@ function inspectDocument(root: HTMLElement): DocumentInfo {
       if (segment.isWordLike || /[\p{L}\p{N}]/u.test(segment.segment)) words++
     }
   }
+  return { words, approximate }
+}
+
+function inspectDocument(root: HTMLElement): DocumentInfo {
+  const { words, approximate } = countDocumentWords(root)
   const headings = [...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((heading) => ({
     level: Number(heading.localName[1]),
     text: readableText(heading).trim().replace(/\s+/gu, ' '),

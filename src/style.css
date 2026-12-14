@@ -53,7 +53,9 @@
 
 * { box-sizing: border-box; }
 
-.toolbar, dialog, .status { font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif; }
+.toolbar, dialog, .status, .live-word-count { font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif; }
+.live-word-count { margin: 0; padding: 4px 10px; color: var(--muted-text); }
+.live-word-count[hidden] { display: none; }
 
 .shell {
   border: 1px solid var(--border);

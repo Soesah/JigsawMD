@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Ctrl/Cmd+K opens the link dialog from the rich-text editor.
+- Set `showWordCount` to display an optional live word count.
 
 ### Changed
 

@@ -4,7 +4,7 @@ import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type Image
 import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
-import { DocumentInfoDialog } from './dialogs/document-info-dialog'
+import { countDocumentWords, DocumentInfoDialog } from './dialogs/document-info-dialog'
 import { FindDialog } from './dialogs/find-dialog'
 import { TableGrid } from './dialogs/table-grid'
 import { renderHtmlDocument, renderMarkdown, sourceWouldLoseContent } from './markdown'
@@ -211,6 +211,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly codeLanguageBar: HTMLElement
   private readonly codeLanguageSelect: HTMLSelectElement
   private readonly status: HTMLElement
+  private readonly wordCount: HTMLElement
   private readonly linkDialog: LinkDialog
   private readonly imageDialog: ImageDialog
   private readonly settingsDialog: SettingsDialog
@@ -223,6 +224,7 @@ export class JigsawMdElement extends HTMLElement {
   private disabledFeatures = new Set<EditorFeature>()
   private underlineEnabled = false
   private imgTagAcknowledged = false
+  private showWordCountValue = false
   private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
@@ -329,6 +331,7 @@ export class JigsawMdElement extends HTMLElement {
           </form>
         </dialog>
         <p class="status" part="status" role="alert"></p>
+        <p class="live-word-count" part="word-count" hidden></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.sourceNode = shadow.querySelector('.source-editor')!
@@ -337,6 +340,7 @@ export class JigsawMdElement extends HTMLElement {
     this.codeLanguageBar = shadow.querySelector('.code-language')!
     this.codeLanguageSelect = shadow.querySelector('#code-language-select')!
     this.status = shadow.querySelector('.status')!
+    this.wordCount = shadow.querySelector('.live-word-count')!
     this.settingsDialog = new SettingsDialog((settings) => {
       if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
       this.settings = {
@@ -399,6 +403,7 @@ export class JigsawMdElement extends HTMLElement {
     this.upgradeProperty('locale')
     this.upgradeProperty('theme')
     this.upgradeProperty('editorSpellcheck')
+    this.upgradeProperty('showWordCount')
     this.listeners = new AbortController()
     const signal = this.listeners.signal
     this.colorPreference = window.matchMedia('(prefers-color-scheme: dark)')
@@ -408,6 +413,7 @@ export class JigsawMdElement extends HTMLElement {
     this.sourceNode.spellcheck = this.spellcheckValue
     this.engine = new EditorEngine(this.editorNode, () => {
       this.pendingValue = this.getMarkdown()
+      this.updateWordCount()
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, () => this.updateControls(), (feature) =>
       this.disabledFeatures.has(feature) || (feature === 'underline' && !this.underlineEnabled))
@@ -416,6 +422,7 @@ export class JigsawMdElement extends HTMLElement {
       this.sourceNode.value = this.pendingValue
       this.sourceInitial = this.engine.getMarkdown()
     }
+    this.updateWordCount()
     this.linkDialog.connect(signal)
     this.codeLanguageSelect.addEventListener('change', () => {
       if (this.engine?.codeLanguage() !== null) this.engine?.setCodeLanguage(this.codeLanguageSelect.value)
@@ -654,6 +661,7 @@ export class JigsawMdElement extends HTMLElement {
     }, { signal })
     this.sourceNode.addEventListener('input', () => {
       this.pendingValue = this.sourceNode.value
+      this.updateWordCount()
       this.generation++
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, { signal })
@@ -708,7 +716,7 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
     if (name === 'translations') {
       const value = this.translations
@@ -734,6 +742,10 @@ export class JigsawMdElement extends HTMLElement {
       const value = this.theme
       Reflect.deleteProperty(this, name)
       this.theme = value
+    } else if (name === 'showWordCount') {
+      const value = this.showWordCount
+      Reflect.deleteProperty(this, name)
+      this.showWordCount = value
     } else {
       const value = this.editorSpellcheck
       Reflect.deleteProperty(this, name)
@@ -764,6 +776,14 @@ export class JigsawMdElement extends HTMLElement {
     this.engine?.setMarkdown(markdown)
     if (this.sourceView) this.sourceInitial = this.engine?.getMarkdown() ?? markdown
     this.updateControls()
+    this.updateWordCount()
+  }
+
+  get showWordCount(): boolean { return this.showWordCountValue }
+  set showWordCount(value: boolean) {
+    if (typeof value !== 'boolean') throw new TypeError('showWordCount must be a boolean.')
+    this.showWordCountValue = value
+    this.updateWordCount()
   }
 
   get selectImage(): ImageSelector | null { return this.imageSelector }
@@ -877,6 +897,7 @@ export class JigsawMdElement extends HTMLElement {
     this.sourceNode.hidden = !enabled
     this.pendingValue = this.getMarkdown()
     this.updateControls()
+    this.updateWordCount()
     ;(enabled ? this.sourceNode : this.editorNode).focus()
   }
 
@@ -1077,6 +1098,22 @@ export class JigsawMdElement extends HTMLElement {
     this.tableGrid?.updateLocalization()
     this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateStatus()
+    this.updateWordCount()
+  }
+
+  private updateWordCount(): void {
+    this.wordCount.hidden = !this.showWordCountValue
+    if (!this.showWordCountValue) return
+    let root = this.editorNode
+    if (this.sourceView || !this.engine) {
+      root = this.ownerDocument.createElement('div')
+      root.append(renderMarkdown(this.getMarkdown()))
+    }
+    const { words, approximate } = countDocumentWords(root)
+    this.wordCount.lang = this.localization.resolve('documentWordCount').language
+    this.wordCount.dir = this.localization.direction
+    this.wordCount.textContent = this.localization.text('documentWordCount', { count: new Intl.NumberFormat(this.localization.locale).format(words) })
+    if (approximate) this.wordCount.textContent += ` ${this.localization.text('wordCountApproximate')}`
   }
 }
 
