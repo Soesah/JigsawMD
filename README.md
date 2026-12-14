@@ -54,12 +54,12 @@ const html = markdownToHtml('# Hello\n\nSome **Markdown**.')
 | `getMarkdown(): string` | Return the current Markdown. |
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
-| `showWordCount: boolean` | Show a live word count per instance; defaults to `false`. Uses the same rendered-content counting rules as Document info, including in source mode. |
+| `showWordCount: boolean` | Show a live word count per instance; defaults to `false`. Synchronized with `settings.showWordCount` and the Settings toggle. Uses the same counting rules as Document info, including in source mode. |
 | `saveStatus: 'saving' \| 'saved' \| 'error' \| null` | Host-controlled save indicator; defaults to `null` (hidden). |
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
 | `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
-| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale, enableUnderline, allowImgTag }`, emitted when a user changes a preference in Settings. |
+| `settings-change` | Bubbling, composed `CustomEvent<SettingsChangeDetail>` with `{ theme, spellcheck, disabledFeatures, locale, enableUnderline, allowImgTag, showWordCount }`, emitted when a user changes a preference in Settings. |
 | `selectImage: (() => string \| null \| Promise<string \| null>) \| null` | Host callback for the standard image selection/upload flow. Returns a URL, or `null` to cancel. Specific image search is available independently through events. |
 | `input` | Bubbling, composed event emitted for user edits, undo, and redo. Read `value` or `getMarkdown()` for the latest Markdown. |
 | `submit` | Bubbling, composed `CustomEvent` with `{ markdown }` in `detail`, emitted by the Save button or Ctrl+Enter (Cmd+Enter on macOS). |
@@ -104,7 +104,7 @@ editor.addEventListener('settings-change', (event) => {
 })
 ```
 
-The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false, allowImgTag: false }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list and removes duplicates. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, and `locale` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
+The package exports `Theme`, `EditorFeature`, `EditorSettings`, and `SettingsChangeDetail`. Defaults are `{ theme: 'system', spellcheck: true, disabledFeatures: [], locale: 'en', enableUnderline: false, allowImgTag: false, showWordCount: false }`. Each assignment merges with the current settings; `disabledFeatures` replaces the entire list and removes duplicates. The getter and event detail contain independent arrays. `theme`, `editorSpellcheck`, `locale`, and `showWordCount` remain synchronized with `settings`. Pre-registration assignments are supported; when both are supplied before registration, the individual properties take precedence.
 
 Underline insertion is opt-in per instance via `settings = { enableUnderline: true }`; the toolbar button is hidden otherwise. Adding `underline` to `disabledFeatures` still prevents insertion even when enabled; clearing that list does not opt in. Existing underlines remain intact and can be removed with Ctrl/Cmd+U. Source mode and host-provided values can still contain underline; this is an editing preference, not a security boundary.
 

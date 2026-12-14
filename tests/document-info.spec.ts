@@ -83,6 +83,42 @@ test('shows an optional live count using document info semantics in both modes',
   await expect(count).toBeHidden()
 })
 
+test('settings toggles the per-instance live word count and emits only user changes', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('jigsaw-md').first()
+  await setDocument(page, 'one two')
+  await host.evaluate((element) => {
+    const events: unknown[] = []
+    element.addEventListener('settings-change', (event) => {
+      if (event instanceof CustomEvent) events.push({ detail: event.detail, bubbles: event.bubbles, composed: event.composed })
+    })
+    Object.assign(window, { wordCountSettingsEvents: events })
+  })
+  await host.getByRole('button', { name: 'JigsawMD menu' }).click()
+  await host.getByRole('menuitem', { name: 'Settings' }).click()
+  const toggle = host.getByRole('checkbox', { name: 'Show word count' })
+  await expect(toggle).not.toBeChecked()
+  await toggle.check()
+  await expect(host.locator('.live-word-count')).toHaveText('Word count: 2')
+  expect(await host.evaluate((element) => ({
+    property: (element as JigsawMdElement).showWordCount, settings: (element as JigsawMdElement).settings.showWordCount,
+  }))).toEqual({ property: true, settings: true })
+  await host.evaluate((element) => { (element as JigsawMdElement).showWordCount = false })
+  await expect(toggle).not.toBeChecked()
+  await expect(host.locator('.live-word-count')).toBeHidden()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { showWordCount: true, locale: 'nl' } })
+  await expect(host.getByRole('checkbox', { name: 'Aantal woorden tonen' })).toBeChecked()
+  await expect(host.locator('.live-word-count')).toHaveText('Aantal woorden: 2')
+  await host.getByRole('checkbox', { name: 'Aantal woorden tonen' }).uncheck()
+  const events = await page.evaluate(() => (window as unknown as { wordCountSettingsEvents: { detail: { showWordCount: boolean }; bubbles: boolean; composed: boolean }[] }).wordCountSettingsEvents)
+  expect(events.map((event) => [event.detail.showWordCount, event.bubbles, event.composed])).toEqual([[true, true, true], [false, true, true]])
+  const invalid = await host.evaluate((element) => {
+    try { Reflect.set(element, 'settings', { showWordCount: 'yes', theme: 'dark' }); return false } catch { return true }
+  })
+  expect(invalid).toBe(true)
+  expect(await host.evaluate((element) => (element as JigsawMdElement).settings.theme)).toBe('system')
+})
+
 test('reports only the requested heading checks using the actual H1–H6 structure', async ({ page }) => {
   await page.goto('/')
   const cases = [

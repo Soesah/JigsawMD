@@ -347,10 +347,12 @@ export class JigsawMdElement extends HTMLElement {
     this.wordCount = shadow.querySelector('.live-word-count')!
     this.saveStatusNode = shadow.querySelector('.save-status')!
     this.settingsDialog = new SettingsDialog((settings) => {
-      if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
+      if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale &&
+          this.showWordCountValue === settings.showWordCount) return
       this.settings = {
         theme: settings.theme,
         spellcheck: settings.spellcheck,
+        showWordCount: settings.showWordCount,
         ...(this.locale === settings.locale ? {} : { locale: settings.locale }),
       }
       this.dispatchEvent(new CustomEvent<SettingsChangeDetail>('settings-change', {
@@ -791,9 +793,7 @@ export class JigsawMdElement extends HTMLElement {
 
   get showWordCount(): boolean { return this.showWordCountValue }
   set showWordCount(value: boolean) {
-    if (typeof value !== 'boolean') throw new TypeError('showWordCount must be a boolean.')
-    this.showWordCountValue = value
-    this.updateWordCount()
+    this.settings = { showWordCount: value }
   }
 
   get saveStatus(): SaveStatus { return this.saveStatusValue }
@@ -828,7 +828,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private currentSettings(): EditorSettings {
-    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale, enableUnderline: this.underlineEnabled, allowImgTag: this.imgTagAcknowledged }
+    return { theme: this.themeValue, spellcheck: this.spellcheckValue, disabledFeatures: [...this.disabledFeatures], locale: this.localization.locale, enableUnderline: this.underlineEnabled, allowImgTag: this.imgTagAcknowledged, showWordCount: this.showWordCountValue }
   }
 
   set settings(value: Partial<EditorSettings>) {
@@ -837,7 +837,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private applySettings(value: Partial<EditorSettings>, reflectLocale = true): void {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('settings must be an object.')
-    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale', 'enableUnderline', 'allowImgTag'].includes(key))) {
+    if (Object.keys(value).some((key) => !['theme', 'spellcheck', 'disabledFeatures', 'locale', 'enableUnderline', 'allowImgTag', 'showWordCount'].includes(key))) {
       throw new TypeError('settings contains an unknown property.')
     }
     if ('theme' in value && value.theme !== 'system' && value.theme !== 'light' && value.theme !== 'dark') {
@@ -846,6 +846,7 @@ export class JigsawMdElement extends HTMLElement {
     if ('spellcheck' in value && typeof value.spellcheck !== 'boolean') throw new TypeError('spellcheck must be a boolean.')
     if ('enableUnderline' in value && typeof value.enableUnderline !== 'boolean') throw new TypeError('enableUnderline must be a boolean.')
     if ('allowImgTag' in value && typeof value.allowImgTag !== 'boolean') throw new TypeError('allowImgTag must be a boolean.')
+    if ('showWordCount' in value && typeof value.showWordCount !== 'boolean') throw new TypeError('showWordCount must be a boolean.')
     if ('disabledFeatures' in value && (!Array.isArray(value.disabledFeatures) ||
         Array.from(value.disabledFeatures).some((feature) => !features.includes(feature)))) {
       throw new TypeError('disabledFeatures must be an array of supported feature identifiers.')
@@ -865,6 +866,7 @@ export class JigsawMdElement extends HTMLElement {
     this.spellcheckValue = value.spellcheck ?? this.spellcheckValue
     this.underlineEnabled = value.enableUnderline ?? this.underlineEnabled
     this.imgTagAcknowledged = value.allowImgTag ?? this.imgTagAcknowledged
+    this.showWordCountValue = value.showWordCount ?? this.showWordCountValue
     const underline = this.toolbar.querySelector<HTMLButtonElement>('[data-action="underline"]')!
     if (!this.underlineEnabled && this.shadowRoot?.activeElement === underline) this.editorNode.focus()
     underline.hidden = !this.underlineEnabled
@@ -877,6 +879,7 @@ export class JigsawMdElement extends HTMLElement {
     else this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     if (reflectLocale && 'locale' in value) this.reflectLocaleAttribute(locale)
     this.updateControls()
+    if (!localeChanged) this.updateWordCount()
   }
 
   private reflectLocaleAttribute(value: string | null): void {
