@@ -78,27 +78,25 @@ export class ImageDialog {
           <button type="button" id="image-specific-tab" role="tab" aria-selected="false"
             aria-controls="image-specific-panel" tabindex="-1" data-i18n="specific"></button>
         </div>
-        <div id="image-standard-panel" role="tabpanel" aria-labelledby="image-standard-tab">
-          <button type="button" data-image="choose" data-i18n="chooseImage"></button>
-          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" hidden tabindex="-1">
-          <p class="image-upload-hint" data-i18n="uploadHint" hidden></p>
-        </div>
         <div id="image-specific-panel" role="tabpanel" aria-labelledby="image-specific-tab" hidden>
           <label for="image-search" data-i18n="searchImages"></label>
           <input id="image-search" type="search" autocomplete="off">
           <p class="image-search-status" role="status"></p>
           <ul class="image-results" data-i18n-aria="foundImages"></ul>
         </div>
+        <label for="image-url" data-i18n="imageUrl"></label>
+        <input id="image-url" type="text" dir="ltr" readonly>
         <div class="image-preview" role="group" data-i18n-aria="imagePreview">
           <img data-i18n-alt="imagePreview" hidden>
           <p class="image-preview-status" role="status"></p>
         </div>
+        <div id="image-standard-panel" role="tabpanel" aria-labelledby="image-standard-tab">
+          <button type="button" data-image="choose" data-i18n="chooseImage"></button>
+          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" hidden tabindex="-1">
+          <p class="image-upload-hint" data-i18n="uploadHint" hidden></p>
+        </div>
         <p id="image-drop-hint" class="image-drop-hint" data-i18n="imageDropHint" hidden></p>
         <p class="image-upload-status" role="status"></p>
-        <label for="image-alt" data-i18n="altText"></label>
-        <input id="image-alt" type="text">
-        <label for="image-url" data-i18n="imageUrl"></label>
-        <input id="image-url" type="text" dir="ltr" readonly>
         <div class="image-size-row">
           <div><label for="image-width" data-i18n="imageWidth"></label>
             <input id="image-width" type="number" min="1" max="10000" step="1" inputmode="numeric" dir="ltr"></div>
@@ -106,6 +104,8 @@ export class ImageDialog {
             <input id="image-height" type="number" min="1" max="10000" step="1" inputmode="numeric" dir="ltr"></div>
         </div>
         <label class="checkbox-label"><input id="image-ratio" type="checkbox" checked><span data-i18n="keepAspectRatio"></span></label>
+        <label for="image-alt" data-i18n="altText"></label>
+        <input id="image-alt" type="text">
         <label for="image-align" data-i18n="imageAlign"></label>
         <select id="image-align">
           <option value="" data-i18n="imageAlignDefault"></option>

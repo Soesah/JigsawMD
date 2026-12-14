@@ -230,6 +230,8 @@ dialog [hidden] { display: none; }
 .image-preview img:not([src]), .image-preview img[hidden] { display: none; }
 .image-preview-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 8px; text-align: center; color: var(--muted-text); }
 .image-preview-status:empty { display: none; }
+#image-standard-panel:not([hidden]) { display: grid; gap: 10px; }
+#image-standard-panel [data-image="choose"] { width: 100%; border-color: var(--border); overflow-wrap: anywhere; }
 .image-drop-hint, .image-upload-status { margin: 0; color: var(--muted-text); }
 .image-upload-status:empty { display: none; }
 .image-size-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }

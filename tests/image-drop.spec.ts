@@ -17,6 +17,27 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole('button', { name: 'Insert image' }).click()
 })
 
+test('orders image fields and the upload button visually and for keyboard use', async ({ page, browserName }) => {
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).uploadImage = () => null })
+  const url = page.getByLabel('Image URL')
+  const preview = page.locator('.image-preview')
+  const choose = page.getByRole('button', { name: 'Choose or upload image' })
+  const alt = page.getByLabel('Alt text')
+  const align = page.locator('#image-align')
+  const [urlBox, previewBox, chooseBox, altBox, alignBox] = await Promise.all(
+    [url, preview, choose, alt, align].map((element) => element.boundingBox()),
+  )
+  expect(urlBox!.y + urlBox!.height).toBeLessThanOrEqual(previewBox!.y)
+  expect(previewBox!.y + previewBox!.height).toBeLessThanOrEqual(chooseBox!.y)
+  expect(altBox!.y + altBox!.height).toBeLessThanOrEqual(alignBox!.y)
+  await url.focus()
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
+  await expect(choose).toBeFocused()
+  await alt.focus()
+  await page.keyboard.press('Tab')
+  await expect(align).toBeFocused()
+})
+
 test('shows a localized and accessible drop instruction only when uploading is available', async ({ page }) => {
   const hint = page.locator('.image-drop-hint')
   const preview = page.getByRole('group', { name: 'Image preview' })
@@ -166,9 +187,8 @@ test('supports the file chooser without a selector and honors cancellation', asy
   })
   const chooser = page.getByRole('button', { name: 'Choose or upload image' })
   await expect(chooser).toBeEnabled()
-  await chooser.focus()
   const fileChooser = page.waitForEvent('filechooser')
-  await page.keyboard.press('Enter')
+  await chooser.press('Enter')
   const chooserEvent = await fileChooser
   await expect(page.locator('.image-upload-status')).toBeEmpty()
   await chooserEvent.setFiles({
