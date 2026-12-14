@@ -1,6 +1,6 @@
 import { EditorEngine, type EditorAction } from './editor'
 import { LinkDialog, type LinkDialogOpenDetail, type LinkSearchDetail } from './dialogs/link-dialog'
-import { ImageDialog, type ImageSelector, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
+import { ImageDialog, type ImageSelector, type ImageUploader, type ImageDialogOpenDetail, type ImageSearchDetail } from './dialogs/image-dialog'
 import { SettingsDialog } from './dialogs/settings-dialog'
 import { AboutDialog } from './dialogs/about-dialog'
 import { HelpDialog } from './dialogs/help-dialog'
@@ -14,7 +14,7 @@ import styles from './style.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
 import ubuntuRegular from './fonts/ubuntu-regular.woff2?inline'
 
-export type { ImageSelector, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
+export type { ImageSelector, ImageUploader, CustomImage, ImageDialogOpenDetail, ImageSearchDetail } from './dialogs/image-dialog'
 export type { CustomLink, LinkDialogOpenDetail, LinkSearchDetail } from './dialogs/link-dialog'
 export type { EditorFeature, EditorSettings, Theme, SettingsChangeDetail } from './settings'
 export type { TranslationCatalog, TranslationDictionary, TranslationKey } from './i18n'
@@ -235,6 +235,7 @@ export class JigsawMdElement extends HTMLElement {
   private sourceView = false
   private sourceInitial = ''
   private imageSelector: ImageSelector | null = null
+  private imageUploader: ImageUploader | null = null
   private generation = 0
   private reflectingLocale = false
   private statusError: { kind: 'image'; error: Error } | { kind: 'export'; format: ExportFormat; error: Error } | null = null
@@ -369,6 +370,7 @@ export class JigsawMdElement extends HTMLElement {
       localization: this.localization,
       getEngine: () => this.engine,
       getSelector: () => this.imageSelector,
+      getUploader: () => this.imageUploader,
       getGeneration: () => this.generation,
       isDisabled: () => this.disabledFeatures.has('image'),
       allowImgTag: () => this.imgTagAcknowledged,
@@ -406,6 +408,7 @@ export class JigsawMdElement extends HTMLElement {
     this.upgradeProperty('translations')
     this.upgradeProperty('value')
     this.upgradeProperty('selectImage')
+    this.upgradeProperty('uploadImage')
     this.upgradeProperty('settings')
     this.upgradeProperty('locale')
     this.upgradeProperty('theme')
@@ -724,7 +727,7 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount' | 'saveStatus'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'uploadImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount' | 'saveStatus'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
     if (name === 'translations') {
       const value = this.translations
@@ -742,6 +745,10 @@ export class JigsawMdElement extends HTMLElement {
       const callback = this.selectImage
       Reflect.deleteProperty(this, name)
       this.selectImage = callback
+    } else if (name === 'uploadImage') {
+      const callback = this.uploadImage
+      Reflect.deleteProperty(this, name)
+      this.uploadImage = callback
     } else if (name === 'settings') {
       const value = this.settings
       Reflect.deleteProperty(this, name)
@@ -781,6 +788,7 @@ export class JigsawMdElement extends HTMLElement {
   set value(markdown: string) {
     if (typeof markdown !== 'string') throw new TypeError('JigsawMD value must be a string.')
     if (markdown === this.getMarkdown()) return
+    this.imageDialog.cancelDroppedUpload()
     this.pendingValue = markdown
     if (this.sourceView) this.sourceNode.value = markdown
     this.generation++
@@ -806,6 +814,14 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   get selectImage(): ImageSelector | null { return this.imageSelector }
+
+  get uploadImage(): ImageUploader | null { return this.imageUploader }
+  set uploadImage(callback: ImageUploader | null) {
+    if (callback !== null && typeof callback !== 'function') throw new TypeError('uploadImage must be a function or null.')
+    if (callback !== this.imageUploader) this.imageDialog.cancelDroppedUpload()
+    this.imageUploader = callback
+    this.updateControls()
+  }
 
   set selectImage(callback: ImageSelector | null) {
     if (callback !== null && typeof callback !== 'function') throw new TypeError('selectImage must be a function or null.')

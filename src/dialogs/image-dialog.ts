@@ -5,6 +5,7 @@ import { requestResponse } from './request-response'
 import { localizeTree, Localization, LocalizedError, LocalizedTypeError, MessageSlot, type TranslationKey } from '../i18n'
 
 export type ImageSelector = () => string | null | Promise<string | null>
+export type ImageUploader = (file: File, signal: AbortSignal) => string | null | Promise<string | null>
 export type CustomImage = { alt: string; url: string }
 export type ImageDialogOpenDetail = {
   respondWith: (available: boolean | PromiseLike<boolean>) => void
@@ -18,6 +19,7 @@ type ImageDialogOptions = {
   localization: Localization
   getEngine: () => EditorEngine | null
   getSelector: () => ImageSelector | null
+  getUploader: () => ImageUploader | null
   getGeneration: () => number
   isDisabled: () => boolean
   allowImgTag: () => boolean
@@ -33,6 +35,7 @@ export class ImageDialog {
   private readonly error: MessageSlot
   private readonly uploadFailure: HTMLElement
   private readonly choose: HTMLButtonElement
+  private readonly fileInput: HTMLInputElement
   private readonly apply: HTMLButtonElement
   private readonly tabs: HTMLElement
   private readonly tabButtons: HTMLButtonElement[]
@@ -43,6 +46,9 @@ export class ImageDialog {
   private readonly results: HTMLElement
   private readonly uploadHint: HTMLElement
   private readonly preview: HTMLImageElement
+  private readonly dropZone: HTMLElement
+  private readonly dropHint: HTMLElement
+  private readonly uploadStatus: MessageSlot
   private readonly previewStatus: MessageSlot
   private readonly width: HTMLInputElement
   private readonly height: HTMLInputElement
@@ -56,6 +62,9 @@ export class ImageDialog {
   private request: object | null = null
   private session: object | null = null
   private searchRequest: object | null = null
+  private fileChooserSession: object | null = null
+  private uploadController: AbortController | null = null
+  private objectUrl: string | null = null
 
   constructor(private readonly options: ImageDialogOptions) {
     this.element.id = 'image-dialog'
@@ -71,6 +80,7 @@ export class ImageDialog {
         </div>
         <div id="image-standard-panel" role="tabpanel" aria-labelledby="image-standard-tab">
           <button type="button" data-image="choose" data-i18n="chooseImage"></button>
+          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" hidden tabindex="-1">
           <p class="image-upload-hint" data-i18n="uploadHint" hidden></p>
         </div>
         <div id="image-specific-panel" role="tabpanel" aria-labelledby="image-specific-tab" hidden>
@@ -79,10 +89,12 @@ export class ImageDialog {
           <p class="image-search-status" role="status"></p>
           <ul class="image-results" data-i18n-aria="foundImages"></ul>
         </div>
-        <div class="image-preview">
+        <div class="image-preview" role="group" data-i18n-aria="imagePreview">
           <img data-i18n-alt="imagePreview" hidden>
           <p class="image-preview-status" role="status"></p>
         </div>
+        <p id="image-drop-hint" class="image-drop-hint" data-i18n="imageDropHint" hidden></p>
+        <p class="image-upload-status" role="status"></p>
         <label for="image-alt" data-i18n="altText"></label>
         <input id="image-alt" type="text">
         <label for="image-url" data-i18n="imageUrl"></label>
@@ -118,6 +130,7 @@ export class ImageDialog {
     this.error = new MessageSlot(this.element.querySelector('.error')!, options.localization)
     this.uploadFailure = this.element.querySelector('.image-upload-failure')!
     this.choose = this.element.querySelector('[data-image="choose"]')!
+    this.fileInput = this.element.querySelector('input[type="file"]')!
     this.apply = this.element.querySelector('[data-image="apply"]')!
     this.tabs = this.element.querySelector('.image-tabs')!
     this.tabButtons = [...this.tabs.querySelectorAll<HTMLButtonElement>('button')]
@@ -128,6 +141,9 @@ export class ImageDialog {
     this.results = this.element.querySelector('.image-results')!
     this.uploadHint = this.element.querySelector('.image-upload-hint')!
     this.preview = this.element.querySelector('.image-preview img')!
+    this.dropZone = this.element.querySelector('.image-preview')!
+    this.dropHint = this.element.querySelector('.image-drop-hint')!
+    this.uploadStatus = new MessageSlot(this.element.querySelector('.image-upload-status')!, options.localization)
     this.previewStatus = new MessageSlot(this.element.querySelector('.image-preview-status')!, options.localization)
     this.width = this.element.querySelector('#image-width')!
     this.height = this.element.querySelector('#image-height')!
@@ -139,9 +155,47 @@ export class ImageDialog {
   get pending(): boolean { return this.request !== null }
 
   connect(signal: AbortSignal): void {
-    this.choose.addEventListener('click', () => { void this.chooseImage() }, { signal })
+    const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
+    this.element.ownerDocument.addEventListener('dragover', (event) => {
+      if (this.element.open && hasFiles(event)) event.preventDefault()
+    }, { signal })
+    this.element.ownerDocument.addEventListener('drop', (event) => {
+      if (this.element.open && hasFiles(event)) event.preventDefault()
+    }, { signal })
+    this.dropZone.addEventListener('dragover', (event) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = this.options.getUploader() && !this.options.isDisabled() ? 'copy' : 'none'
+    }, { signal })
+    this.dropZone.addEventListener('drop', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!this.element.open || this.options.isDisabled()) return
+      const files = event.dataTransfer?.files
+      if (!files || files.length !== 1) {
+        this.reportError(new LocalizedError('errorImageDropFile'))
+        return
+      }
+      void this.uploadDroppedFile(files[0])
+    }, { signal })
+    this.choose.addEventListener('click', () => {
+      if (this.options.getSelector()) void this.chooseImage()
+      else if (this.options.getUploader()) {
+        this.fileChooserSession = this.session
+        this.fileInput.click()
+      }
+    }, { signal })
+    this.fileInput.addEventListener('change', () => {
+      const file = this.fileInput.files?.[0]
+      this.fileInput.value = ''
+      const session = this.fileChooserSession
+      this.fileChooserSession = null
+      if (file && session && session === this.session) void this.uploadDroppedFile(file)
+    }, { signal })
+    this.fileInput.addEventListener('cancel', () => { this.fileChooserSession = null }, { signal })
     this.element.querySelector('[data-close]')!.addEventListener('click', () => this.close(), { signal })
     this.element.addEventListener('cancel', (event) => {
+      if (event.target !== this.element) return
       event.preventDefault()
       this.close()
     }, { signal })
@@ -191,6 +245,7 @@ export class ImageDialog {
     this.element.querySelector('form')!.addEventListener('submit', (event) => {
       event.preventDefault()
       try {
+        if (this.pending) return
         const engine = this.options.getEngine()
         if (!engine || !this.range || this.generation !== this.options.getGeneration()) {
           throw new LocalizedError('errorImageStale')
@@ -251,9 +306,11 @@ export class ImageDialog {
     this.error.refresh()
     this.searchStatus.refresh()
     this.previewStatus.refresh()
+    this.uploadStatus.refresh()
   }
 
   private updatePreview(): void {
+    this.releaseObjectUrl()
     const url = this.url.value.trim()
     this.naturalRatio = 0
     this.preview.removeAttribute('src')
@@ -300,20 +357,115 @@ export class ImageDialog {
     this.updateHtmlNotice()
     const stale = this.generation !== this.options.getGeneration()
     const disabled = this.options.isDisabled()
-    this.choose.disabled = !this.options.getSelector() || this.pending || stale || disabled
+    this.choose.disabled = (!this.options.getSelector() && !this.options.getUploader()) || this.pending || stale || disabled
     this.apply.disabled = !this.url.value || this.pending || stale || (disabled && this.url.value !== this.originalUrl)
     this.search.disabled = this.pending || stale || disabled
-    this.uploadHint.hidden = !!this.options.getSelector()
+    this.uploadHint.hidden = !!this.options.getSelector() || !!this.options.getUploader()
+    this.dropHint.hidden = !this.options.getUploader() || disabled || stale
+    for (const element of [this.dropZone, this.choose]) {
+      if (this.dropHint.hidden) element.removeAttribute('aria-describedby')
+      else element.setAttribute('aria-describedby', this.dropHint.id)
+    }
     this.tabButtons.forEach((button) => { button.disabled = this.pending || stale || disabled })
+    this.results.querySelectorAll<HTMLButtonElement>('button').forEach((button) => { button.disabled = this.pending || stale || disabled })
     for (const field of [this.width, this.height, this.ratio, this.align]) field.disabled = this.pending || stale
   }
 
   private invalidate(): void {
     this.session = null
+    this.fileChooserSession = null
     this.searchRequest = null
     this.request = null
+    this.uploadController?.abort()
+    this.uploadController = null
+    this.releaseObjectUrl()
+    this.uploadStatus.clear()
     this.range = null
     this.preview.removeAttribute('src')
+  }
+
+  private releaseObjectUrl(): void {
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl)
+    this.objectUrl = null
+  }
+
+  cancelDroppedUpload(): void {
+    this.fileChooserSession = null
+    if (!this.uploadController) return
+    this.uploadController.abort()
+    this.uploadController = null
+    this.request = null
+    this.uploadStatus.clear()
+    this.updatePreview()
+    this.options.onStateChange()
+  }
+
+  private async uploadDroppedFile(file: File): Promise<void> {
+    if (!this.element.open || this.options.isDisabled() || this.generation !== this.options.getGeneration()) return
+    const callback = this.options.getUploader()
+    if (!callback) {
+      this.reportError(new LocalizedError('errorImageDropProvider'))
+      return
+    }
+    if (!/^image\/(?:png|jpeg|gif|webp|avif|bmp)$/i.test(file.type) || !file.size) {
+      this.reportError(new LocalizedError('errorImageDropFile'))
+      return
+    }
+    this.cancelDroppedUpload()
+    if (this.pending) return
+    const engine = this.options.getEngine()
+    if (!engine) return
+    const request = {}
+    const controller = new AbortController()
+    this.uploadController = controller
+    this.request = request
+    this.searchRequest = null
+    this.options.clearError()
+    this.error.clear()
+    this.uploadFailure.hidden = true
+    this.uploadStatus.set('imageUploading')
+    this.preview.hidden = true
+    this.previewStatus.set('previewLoading')
+    this.options.onStateChange()
+    try {
+      this.objectUrl = URL.createObjectURL(file)
+      await new Promise<void>((resolve, reject) => {
+        const image = this.preview
+        const cleanup = () => {
+          image.removeEventListener('load', loaded)
+          image.removeEventListener('error', failed)
+          controller.signal.removeEventListener('abort', aborted)
+        }
+        const loaded = () => { cleanup(); resolve() }
+        const failed = () => { cleanup(); reject(new LocalizedError('errorImageDropFile')) }
+        const aborted = () => { cleanup(); reject(new DOMException('Aborted', 'AbortError')) }
+        image.addEventListener('load', loaded, { once: true })
+        image.addEventListener('error', failed, { once: true })
+        controller.signal.addEventListener('abort', aborted, { once: true })
+        image.src = this.objectUrl!
+      })
+      if (controller.signal.aborted || this.request !== request) return
+      const url = await callback(file, controller.signal)
+      if (controller.signal.aborted || this.request !== request || !this.element.open) return
+      if (this.generation !== this.options.getGeneration() || this.options.getEngine() !== engine) throw new LocalizedError('errorImageStale')
+      if (url !== null && typeof url !== 'string') throw new LocalizedTypeError('errorImageCallback')
+      if (url !== null && !safeUrl(url, true)) throw new LocalizedError('errorImageUrl')
+      if (url !== null) this.url.value = url.trim()
+      this.updatePreview()
+    } catch (cause) {
+      if (this.request === request && !controller.signal.aborted) {
+        this.updatePreview()
+        this.uploadFailure.hidden = false
+        this.reportError(cause)
+      }
+    } finally {
+      if (this.request === request) {
+        this.request = null
+        this.uploadController = null
+        this.uploadStatus.clear()
+        this.options.onStateChange()
+      }
+    }
   }
 
   private selectTab(index: number): void {
