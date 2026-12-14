@@ -24,6 +24,7 @@ export type SubmitDetail = { markdown: string }
 export type ImageErrorDetail = { error: Error }
 export type ExportFormat = 'html' | 'markdown'
 export type ExportErrorDetail = { format: ExportFormat; error: Error }
+export type SaveStatus = 'saving' | 'saved' | 'error' | null
 
 const fontDocuments = new WeakSet<Document>()
 function registerInterfaceFont(doc: Document): void {
@@ -212,6 +213,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly codeLanguageSelect: HTMLSelectElement
   private readonly status: HTMLElement
   private readonly wordCount: HTMLElement
+  private readonly saveStatusNode: HTMLElement
   private readonly linkDialog: LinkDialog
   private readonly imageDialog: ImageDialog
   private readonly settingsDialog: SettingsDialog
@@ -225,6 +227,7 @@ export class JigsawMdElement extends HTMLElement {
   private underlineEnabled = false
   private imgTagAcknowledged = false
   private showWordCountValue = false
+  private saveStatusValue: SaveStatus = null
   private colorPreference: MediaQueryList | null = null
   private engine: EditorEngine | null = null
   private listeners: AbortController | null = null
@@ -332,6 +335,7 @@ export class JigsawMdElement extends HTMLElement {
         </dialog>
         <p class="status" part="status" role="alert"></p>
         <p class="live-word-count" part="word-count" hidden></p>
+        <p class="save-status" part="save-status" role="status" hidden></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
     this.sourceNode = shadow.querySelector('.source-editor')!
@@ -341,6 +345,7 @@ export class JigsawMdElement extends HTMLElement {
     this.codeLanguageSelect = shadow.querySelector('#code-language-select')!
     this.status = shadow.querySelector('.status')!
     this.wordCount = shadow.querySelector('.live-word-count')!
+    this.saveStatusNode = shadow.querySelector('.save-status')!
     this.settingsDialog = new SettingsDialog((settings) => {
       if (this.themeValue === settings.theme && this.spellcheckValue === settings.spellcheck && this.locale === settings.locale) return
       this.settings = {
@@ -404,6 +409,7 @@ export class JigsawMdElement extends HTMLElement {
     this.upgradeProperty('theme')
     this.upgradeProperty('editorSpellcheck')
     this.upgradeProperty('showWordCount')
+    this.upgradeProperty('saveStatus')
     this.listeners = new AbortController()
     const signal = this.listeners.signal
     this.colorPreference = window.matchMedia('(prefers-color-scheme: dark)')
@@ -716,7 +722,7 @@ export class JigsawMdElement extends HTMLElement {
     this.engine = null
   }
 
-  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount'): void {
+  private upgradeProperty(name: 'value' | 'selectImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount' | 'saveStatus'): void {
     if (!Object.prototype.hasOwnProperty.call(this, name)) return
     if (name === 'translations') {
       const value = this.translations
@@ -742,6 +748,10 @@ export class JigsawMdElement extends HTMLElement {
       const value = this.theme
       Reflect.deleteProperty(this, name)
       this.theme = value
+    } else if (name === 'saveStatus') {
+      const value = this.saveStatus
+      Reflect.deleteProperty(this, name)
+      this.saveStatus = value
     } else if (name === 'showWordCount') {
       const value = this.showWordCount
       Reflect.deleteProperty(this, name)
@@ -784,6 +794,15 @@ export class JigsawMdElement extends HTMLElement {
     if (typeof value !== 'boolean') throw new TypeError('showWordCount must be a boolean.')
     this.showWordCountValue = value
     this.updateWordCount()
+  }
+
+  get saveStatus(): SaveStatus { return this.saveStatusValue }
+  set saveStatus(value: SaveStatus) {
+    if (value !== null && value !== 'saving' && value !== 'saved' && value !== 'error') {
+      throw new TypeError('saveStatus must be saving, saved, error, or null.')
+    }
+    this.saveStatusValue = value
+    this.updateSaveStatus()
   }
 
   get selectImage(): ImageSelector | null { return this.imageSelector }
@@ -1099,6 +1118,19 @@ export class JigsawMdElement extends HTMLElement {
     this.settingsDialog.update(this.currentSettings(), this.localization.availableLocales)
     this.updateStatus()
     this.updateWordCount()
+    this.updateSaveStatus()
+  }
+
+  private updateSaveStatus(): void {
+    this.saveStatusNode.hidden = this.saveStatusValue === null
+    if (this.saveStatusValue === null) {
+      this.saveStatusNode.textContent = ''
+      return
+    }
+    const key = this.saveStatusValue === 'saving' ? 'saveStatusSaving' : this.saveStatusValue === 'saved' ? 'saveStatusSaved' : 'saveStatusError'
+    this.saveStatusNode.lang = this.localization.resolve(key).language
+    this.saveStatusNode.dir = this.localization.direction
+    this.saveStatusNode.textContent = this.localization.text(key)
   }
 
   private updateWordCount(): void {

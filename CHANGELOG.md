@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Ctrl/Cmd+K opens the link dialog from the rich-text editor.
 - Set `showWordCount` to display an optional live word count.
+- Hosts can display an optional `saveStatus` indicator without delegating persistence to the editor.
 
 ### Changed
 

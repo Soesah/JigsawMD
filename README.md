@@ -55,6 +55,7 @@ const html = markdownToHtml('# Hello\n\nSome **Markdown**.')
 | `theme: 'system' \| 'light' \| 'dark'` | Appearance preference, default `system`. System follows the browser's color scheme and updates when it changes. |
 | `editorSpellcheck: boolean` | Enable or disable spellchecking on the editing surface; default `true`. This is separate from the native `HTMLElement.spellcheck` property. |
 | `showWordCount: boolean` | Show a live word count per instance; defaults to `false`. Uses the same rendered-content counting rules as Document info, including in source mode. |
+| `saveStatus: 'saving' \| 'saved' \| 'error' \| null` | Host-controlled save indicator; defaults to `null` (hidden). |
 | `settings: EditorSettings` | Read the effective preferences and disabled feature identifiers; assign a partial settings object to update only the specified properties. |
 | `locale: string` / `locale` attribute | UI locale as a BCP 47 language tag; defaults to `en`. The bundled languages are English (`en`) and Dutch (`nl`). |
 | `translations: TranslationCatalog` | Replace this instance's locale dictionaries with host-provided translations and optional text directions. |
@@ -68,6 +69,8 @@ const html = markdownToHtml('# Hello\n\nSome **Markdown**.')
 | `link-search` | Bubbling, composed `CustomEvent<LinkSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomLink[] \| PromiseLike<CustomLink[]>`, where each link is `{ text: string, url: string }`. |
 | `image-dialog-open` | Bubbling, composed `CustomEvent<ImageDialogOpenDetail>` emitted each time the image dialog opens. Call `detail.respondWith(boolean \| PromiseLike<boolean>)` to indicate whether specific images are available. |
 | `image-search` | Bubbling, composed `CustomEvent<ImageSearchDetail>` with `{ query, respondWith }` in `detail`. Respond with `CustomImage[] \| PromiseLike<CustomImage[]>`, where each image is `{ alt: string, url: string }`. |
+
+`saveStatus` only displays the state supplied by the host; it never saves or tracks changes itself. Update or clear it when content changes and guard against stale asynchronous save completions. Set it to `null` to hide the indicator.
 
 The host owns storage and submission; apart from user-initiated local downloads, JigsawMD does not save documents or upload images. Multiple instances are independent. If the host replaces the document while an image callback is pending, the result is rejected rather than inserted into the wrong document.
 
