@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Ctrl/Cmd+K opens the link dialog from the rich-text editor.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

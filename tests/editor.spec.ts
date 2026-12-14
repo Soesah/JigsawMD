@@ -204,6 +204,28 @@ test('prefills the standard link dialog from the selected formatted text', async
   expect(await markdown(page)).toBe('[hello **world**](/greeting)')
 })
 
+test('opens links with Ctrl/Cmd+K while respecting link restrictions', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, 'selected text')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('ControlOrMeta+K')
+  const dialog = page.locator('#link-dialog')
+  await expect(dialog.getByLabel('Link text')).toHaveValue('selected text')
+  await dialog.getByLabel('Link URL').fill('/test')
+  await dialog.locator('[data-dialog="submit"]').click()
+  expect(await markdown(page)).toBe('[selected text](/test)')
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['link'] } })
+  await setValue(page, 'plain')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+K')
+  await expect(dialog).toBeHidden()
+  await setValue(page, '[existing](/old)')
+  await editor.locator('a').click()
+  await page.keyboard.press('ControlOrMeta+K')
+  await expect(dialog).toBeVisible()
+})
+
 test('prefills link text after double-clicking a word and clicking the toolbar', async ({ page }) => {
   await setValue(page, 'before selected after')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })

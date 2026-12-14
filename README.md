@@ -215,7 +215,7 @@ Before switching to rich text, the editor compares parsed document structure and
 
 The toolbar groups inline formatting, links, and headings; lists, tables, and images; blockquotes and code blocks; and history. The Heading menu applies or toggles levels 1–4 and indicates the current level. The Table menu inserts tables and adds or removes rows, columns, or the whole table; row and column actions require a selection inside a table. Select an existing image to edit its alt text or choose a replacement.
 
-Use Arrow keys, Home/End, Enter, and Escape in menus; picker tabs also support Tab. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
+Use Arrow keys, Home/End, Enter, and Escape in menus; picker tabs also support Tab. Tab and Shift+Tab move between table cells. Ctrl/Cmd+B and Ctrl/Cmd+I toggle bold and italic; Ctrl/Cmd+K opens the link dialog. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes.
 
 At the start of a paragraph, type one of these markers followed by a space:
 

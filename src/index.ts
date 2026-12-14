@@ -657,6 +657,11 @@ export class JigsawMdElement extends HTMLElement {
       this.generation++
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, { signal })
+    this.editorNode.addEventListener('keydown', (event) => {
+      if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      if (this.engine?.canPerform('link')) this.linkDialog.open()
+    }, { signal })
     const closeSourceWarning = () => { this.sourceWarning.close(); this.sourceNode.focus() }
     this.sourceWarning.querySelector('[data-source-cancel]')!.addEventListener('click', closeSourceWarning, { signal })
     this.sourceWarning.querySelector('[data-source-confirm]')!.addEventListener('click', () => {
