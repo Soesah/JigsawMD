@@ -13,6 +13,7 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
   const helpItem = page.getByRole('menuitem', { name: 'Markdown help' })
   await expect(helpItem).toBeFocused()
   await expect(helpItem.locator('svg')).toHaveAttribute('aria-hidden', 'true')

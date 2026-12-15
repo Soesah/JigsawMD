@@ -208,6 +208,7 @@ test('refreshes current edits on opening without modifying selection, history, o
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
   const item = host.getByRole('menuitem', { name: 'Document info' })
   await expect(item).toBeFocused()
   await expect(item.locator('svg')).toHaveAttribute('aria-hidden', 'true')

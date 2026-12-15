@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The logo menu can expand the editor to the browser viewport and restore it with Exit fullscreen or Escape.
 - Ctrl/Cmd+K opens the link dialog from the rich-text editor.
 - Set `showWordCount` to display an optional live word count.
 - Toggle the live word count in Settings or through `settings.showWordCount`.

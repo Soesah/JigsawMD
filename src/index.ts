@@ -102,6 +102,7 @@ const icons: Record<string, string> = {
   chevron: '<path d="m6 9 6 6 6-6"/>',
   'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
   'source-view': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
@@ -209,6 +210,7 @@ export class JigsawMdElement extends HTMLElement {
   private readonly sourceWarning: HTMLDialogElement
   private tableGrid: TableGrid | null = null
   private readonly toolbar: HTMLElement
+  private readonly shell: HTMLElement
   private readonly codeLanguageBar: HTMLElement
   private readonly codeLanguageSelect: HTMLSelectElement
   private readonly status: HTMLElement
@@ -234,11 +236,15 @@ export class JigsawMdElement extends HTMLElement {
   private pendingValue = ''
   private sourceView = false
   private sourceInitial = ''
+  private viewportPlaceholder: HTMLElement | null = null
+  private viewportScroll: { x: number; y: number } | null = null
+  private viewportAncestorScroll: { element: Element; x: number; y: number }[] = []
   private imageSelector: ImageSelector | null = null
   private imageUploader: ImageUploader | null = null
   private generation = 0
   private reflectingLocale = false
-  private statusError: { kind: 'image'; error: Error } | { kind: 'export'; format: ExportFormat; error: Error } | null = null
+  private statusError: { kind: 'image'; error: Error } | { kind: 'export'; format: ExportFormat; error: Error } |
+    { kind: 'fullscreen'; error: Error | null } | null = null
 
   constructor() {
     super()
@@ -254,6 +260,7 @@ export class JigsawMdElement extends HTMLElement {
             </button>
             <div class="menu" role="menu" data-i18n-aria="brandName" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span data-i18n="settings"></span></button>
+              <button type="button" role="menuitem" tabindex="-1" data-fullscreen>${icon('fullscreen')}<span data-i18n="enterFullscreen"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span data-i18n="markdownHelp"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="document-info">${icon('document-info')}<span data-i18n="documentInfo"></span></button>
               <button type="button" role="menuitemcheckbox" aria-checked="false" tabindex="-1" data-source-view>${icon('source-view')}<span data-i18n="sourceView"></span></button>
@@ -339,6 +346,7 @@ export class JigsawMdElement extends HTMLElement {
         <p class="save-status" part="save-status" role="status" hidden></p>
       </div>`
     this.editorNode = shadow.querySelector('.editor')!
+    this.shell = shadow.querySelector('.shell')!
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
     this.toolbar = shadow.querySelector('.toolbar')!
@@ -594,6 +602,15 @@ export class JigsawMdElement extends HTMLElement {
     }, { signal })
     this.toolbar.addEventListener('click', (event) => {
       if ((event.target as Element).closest('.menu-trigger')) return
+      const fullscreenButton = (event.target as Element).closest<HTMLButtonElement>('button[data-fullscreen]')
+      if (fullscreenButton) {
+        const entry = menus.find((item) => item.menu.contains(fullscreenButton))!
+        setMenu(entry, false)
+        entry.button.focus({ preventScroll: true })
+        if (this.viewportPlaceholder) this.leaveViewport()
+        else this.enterViewport()
+        return
+      }
       const sourceButton = (event.target as Element).closest<HTMLButtonElement>('button[data-source-view]')
       if (sourceButton && !sourceButton.disabled) {
         const entry = menus.find((item) => item.menu.contains(sourceButton))!
@@ -694,6 +711,13 @@ export class JigsawMdElement extends HTMLElement {
     this.shadowRoot!.addEventListener('input', (event) => event.stopPropagation(), { signal })
     this.shadowRoot!.addEventListener('keydown', (event) => {
       const keyEvent = event as KeyboardEvent
+      if (keyEvent.key === 'Escape' && !keyEvent.defaultPrevented && this.viewportPlaceholder &&
+          !this.shadowRoot!.querySelector('dialog[open], .menu:not([hidden]), .table-grid-panel:not([hidden]), .align-panel:not([hidden])')) {
+        keyEvent.preventDefault()
+        keyEvent.stopPropagation()
+        this.leaveViewport()
+        return
+      }
       if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter' &&
           !this.linkDialog.element.open && !this.imageDialog.element.open &&
           !this.settingsDialog.element.open && !this.helpDialog.element.open &&
@@ -702,11 +726,15 @@ export class JigsawMdElement extends HTMLElement {
         this.submit()
       }
     }, { signal })
+    this.shell.addEventListener('toggle', () => {
+      if (this.viewportPlaceholder && !this.shell.matches(':popover-open')) this.leaveViewport()
+    }, { signal })
     this.updateControls()
   }
 
   disconnectedCallback(): void {
     if (!this.engine) return
+    this.leaveViewport()
     this.pendingValue = this.getMarkdown()
     this.generation++
     this.linkDialog.close()
@@ -725,6 +753,65 @@ export class JigsawMdElement extends HTMLElement {
     this.colorPreference = null
     this.engine.destroy()
     this.engine = null
+  }
+
+  private enterViewport(): void {
+    if (this.viewportPlaceholder) return
+    if (typeof this.shell.showPopover !== 'function') {
+      this.statusError = { kind: 'fullscreen', error: null }
+      this.updateStatus()
+      return
+    }
+    const placeholder = this.ownerDocument.createElement('div')
+    placeholder.setAttribute('aria-hidden', 'true')
+    placeholder.style.height = `${this.shell.getBoundingClientRect().height}px`
+    const view = this.ownerDocument.defaultView
+    this.viewportScroll = view ? { x: view.scrollX, y: view.scrollY } : null
+    this.viewportAncestorScroll = []
+    let ancestor: Element | null = this
+    while (ancestor) {
+      if (ancestor !== this && ancestor !== this.ownerDocument.body && ancestor !== this.ownerDocument.documentElement) {
+        this.viewportAncestorScroll.push({ element: ancestor, x: ancestor.scrollLeft, y: ancestor.scrollTop })
+      }
+      const root: Node = ancestor.getRootNode()
+      ancestor = ancestor.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    }
+    this.shell.before(placeholder)
+    this.viewportPlaceholder = placeholder
+    this.shell.setAttribute('popover', 'manual')
+    try {
+      this.shell.showPopover()
+      if (this.statusError?.kind === 'fullscreen') this.clearStatus()
+      this.updateViewportControl()
+    } catch (cause) {
+      this.leaveViewport()
+      this.statusError = { kind: 'fullscreen', error: cause instanceof Error ? cause : new Error(String(cause)) }
+      this.updateStatus()
+    }
+  }
+
+  private leaveViewport(): void {
+    if (!this.viewportPlaceholder) return
+    const placeholder = this.viewportPlaceholder
+    this.viewportPlaceholder = null
+    this.shell.removeAttribute('popover')
+    placeholder.remove()
+    if (this.isConnected) {
+      for (const { element, x, y } of this.viewportAncestorScroll) {
+        element.scrollLeft = x
+        element.scrollTop = y
+      }
+      if (this.viewportScroll) this.ownerDocument.defaultView?.scrollTo(this.viewportScroll.x, this.viewportScroll.y)
+    }
+    this.viewportScroll = null
+    this.viewportAncestorScroll = []
+    this.updateViewportControl()
+  }
+
+  private updateViewportControl(): void {
+    const label = this.toolbar.querySelector<HTMLElement>('[data-fullscreen] span')!
+    label.dataset.i18n = this.viewportPlaceholder ? 'exitFullscreen' : 'enterFullscreen'
+    localizeTree(this.toolbar, this.localization)
   }
 
   private upgradeProperty(name: 'value' | 'selectImage' | 'uploadImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount' | 'saveStatus'): void {
@@ -1075,12 +1162,18 @@ export class JigsawMdElement extends HTMLElement {
       this.status.lang = this.localization.locale
       return
     }
-    const { error } = this.statusError
-    if (this.statusError.kind === 'image') {
+    if (this.statusError.kind === 'fullscreen') {
+      const { error } = this.statusError
+      const key = error ? 'fullscreenFailed' : 'fullscreenUnavailable'
+      this.status.lang = this.localization.resolve(key).language
+      this.status.textContent = this.localization.text(key) + (error?.message ? ` ${error.message}` : '')
+    } else if (this.statusError.kind === 'image') {
+      const { error } = this.statusError
       this.status.lang = error instanceof LocalizedError || error instanceof LocalizedTypeError
         ? this.localization.resolve(error.key).language : this.localization.locale
       this.status.textContent = this.localization.error(error)
     } else {
+      const { error } = this.statusError
       const key = this.statusError.format === 'html' ? 'errorDownloadHtml' : 'errorDownloadMarkdown'
       this.status.lang = this.localization.resolve(key).language
       this.status.textContent = this.localization.text(key, { detail: this.localization.error(error) })
