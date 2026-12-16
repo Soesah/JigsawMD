@@ -51,6 +51,7 @@ export class HelpDialog {
           { name: 'redo', label: 'redo', description: 'helpRedo', code: true },
           { name: 'find-replace', label: 'findReplace', description: 'helpFindReplace' },
           { name: 'submit', label: 'save', description: 'helpSave', code: true },
+          { name: 'fullscreen', label: 'enterFullscreen', description: 'helpFullscreen' },
         ],
       },
     ]

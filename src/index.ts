@@ -103,6 +103,7 @@ const icons: Record<string, string> = {
   'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   settings: '<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  'fullscreen-exit': '<path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4m0 3h.01"/>',
   'document-info': '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/>',
   'source-view': '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14"/>',
@@ -236,6 +237,7 @@ export class JigsawMdElement extends HTMLElement {
   private pendingValue = ''
   private sourceView = false
   private sourceInitial = ''
+  private sourceHasFocus = false
   private viewportPlaceholder: HTMLElement | null = null
   private viewportScroll: { x: number; y: number } | null = null
   private viewportAncestorScroll: { element: Element; x: number; y: number }[] = []
@@ -260,7 +262,6 @@ export class JigsawMdElement extends HTMLElement {
             </button>
             <div class="menu" role="menu" data-i18n-aria="brandName" hidden>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="settings">${icon('settings')}<span data-i18n="settings"></span></button>
-              <button type="button" role="menuitem" tabindex="-1" data-fullscreen>${icon('fullscreen')}<span data-i18n="enterFullscreen"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="help">${icon('help')}<span data-i18n="markdownHelp"></span></button>
               <button type="button" role="menuitem" tabindex="-1" data-dialog-open="document-info">${icon('document-info')}<span data-i18n="documentInfo"></span></button>
               <button type="button" role="menuitemcheckbox" aria-checked="false" tabindex="-1" data-source-view>${icon('source-view')}<span data-i18n="sourceView"></span></button>
@@ -326,7 +327,10 @@ export class JigsawMdElement extends HTMLElement {
             <button type="button" data-action="redo" data-i18n-aria="redo" data-i18n-title="redo">${icon('redo')}</button>
             <button type="button" data-find-open data-i18n-aria="findReplace" data-i18n-title="findReplace">${icon('find-replace')}</button>
           </div>
-          <button type="button" class="submit" data-action="submit" data-i18n="save" data-i18n-title="save"></button>
+          <div class="toolbar-end">
+            <button type="button" class="submit" data-action="submit" data-i18n="save" data-i18n-title="save"></button>
+            <button type="button" data-fullscreen aria-pressed="false" data-i18n-aria="enterFullscreen" data-i18n-title="enterFullscreen">${icon('fullscreen')}</button>
+          </div>
         </div>
         <div class="editor" part="editor" contenteditable="true" role="textbox"
           aria-multiline="true" spellcheck="true"></div>
@@ -604,11 +608,14 @@ export class JigsawMdElement extends HTMLElement {
       if ((event.target as Element).closest('.menu-trigger')) return
       const fullscreenButton = (event.target as Element).closest<HTMLButtonElement>('button[data-fullscreen]')
       if (fullscreenButton) {
-        const entry = menus.find((item) => item.menu.contains(fullscreenButton))!
-        setMenu(entry, false)
-        entry.button.focus({ preventScroll: true })
+        if (fullscreenButton.disabled) return
         if (this.viewportPlaceholder) this.leaveViewport()
         else this.enterViewport()
+        const restored = this.sourceView
+          ? this.sourceHasFocus
+          : this.engine?.restoreSelection() ?? false
+        if (this.sourceView && restored) this.sourceNode.focus({ preventScroll: true })
+        else if (!restored) fullscreenButton.focus({ preventScroll: true })
         return
       }
       const sourceButton = (event.target as Element).closest<HTMLButtonElement>('button[data-source-view]')
@@ -693,6 +700,7 @@ export class JigsawMdElement extends HTMLElement {
       this.generation++
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     }, { signal })
+    this.sourceNode.addEventListener('focus', () => { this.sourceHasFocus = true }, { signal })
     this.editorNode.addEventListener('keydown', (event) => {
       if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
@@ -750,6 +758,7 @@ export class JigsawMdElement extends HTMLElement {
     for (const trigger of this.toolbar.querySelectorAll<HTMLElement>('.menu-trigger')) trigger.setAttribute('aria-expanded', 'false')
     this.listeners?.abort()
     this.listeners = null
+    this.sourceHasFocus = false
     this.colorPreference = null
     this.engine.destroy()
     this.engine = null
@@ -809,9 +818,18 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateViewportControl(): void {
-    const label = this.toolbar.querySelector<HTMLElement>('[data-fullscreen] span')!
-    label.dataset.i18n = this.viewportPlaceholder ? 'exitFullscreen' : 'enterFullscreen'
-    localizeTree(this.toolbar, this.localization)
+    const button = this.toolbar.querySelector<HTMLButtonElement>('[data-fullscreen]')!
+    const active = !!this.viewportPlaceholder
+    const unavailable = !active && typeof this.shell.showPopover !== 'function'
+    const label = active ? 'exitFullscreen' : 'enterFullscreen'
+    button.dataset.i18nAria = label
+    button.dataset.i18nTitle = unavailable ? 'fullscreenUnavailable' : label
+    button.disabled = unavailable
+    button.setAttribute('aria-pressed', String(active))
+    button.innerHTML = icon(active ? 'fullscreen-exit' : 'fullscreen')
+    if (unavailable) button.setAttribute('aria-description', this.localization.text('fullscreenUnavailable'))
+    else button.removeAttribute('aria-description')
+    localizeTree(button, this.localization)
   }
 
   private upgradeProperty(name: 'value' | 'selectImage' | 'uploadImage' | 'settings' | 'theme' | 'editorSpellcheck' | 'locale' | 'translations' | 'showWordCount' | 'saveStatus'): void {
@@ -1222,6 +1240,7 @@ export class JigsawMdElement extends HTMLElement {
     this.editorNode.setAttribute('aria-label', this.localization.text('markdownEditor'))
     this.sourceNode.setAttribute('aria-label', this.localization.text('markdownSource'))
     this.updateTaskLabels()
+    this.updateViewportControl()
     this.linkDialog.updateLocalization()
     this.imageDialog.updateLocalization()
     this.documentInfoDialog.updateLocalization()

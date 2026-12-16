@@ -79,7 +79,7 @@ The host owns storage and submission; apart from user-initiated local downloads,
 
 The logo menu provides Settings, Markdown help, Document info, HTML and Markdown downloads, and About. Use Arrow keys, Home/End, Enter, and Escape to operate the menu; dialogs close with their close button or Escape.
 
-Choose **Enter fullscreen** in the logo menu to fill the browser viewport while keeping browser controls visible. Choose **Exit fullscreen** or press Escape in the editor to return; Escape first closes any open dialog or menu. This uses the browser's Popover API, not the Fullscreen API, and leaves the document and editing history unchanged.
+Choose **Enter fullscreen** beside Save to fill the browser viewport while keeping browser controls visible. Choose **Exit fullscreen** or press Escape in the editor to return; Escape first closes any open dialog or menu. This uses the browser's Popover API, not the Fullscreen API, and leaves the document and editing history unchanged.
 
 The toolbar's **Find and replace** searches literal, case-sensitive text in either editor. Find next cycles through non-overlapping matches; Replace all replaces them as plain text. Visual searches can span inline formatting, but not blocks, line breaks, or images. Visual replacements are one undoable edit; undo for source replacements depends on the browser.
 

@@ -135,7 +135,8 @@ input:focus-visible, select:focus-visible, .editor:focus-visible, .source-editor
   outline: 2px solid var(--input-focus);
   outline-offset: 2px;
 }
-.submit { margin-inline-start: auto; gap: 4px; }
+.toolbar-end { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
+.submit { gap: 4px; }
 .submit, dialog .buttons button[type="submit"], dialog .buttons button.primary { color: var(--confirm-text); background: var(--confirm); border-color: var(--confirm); }
 .submit:hover:not(:disabled), dialog .buttons button[type="submit"]:hover:not(:disabled), dialog .buttons button.primary:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
 .submit:disabled, dialog .buttons button[type="submit"]:disabled, dialog .buttons button.primary:disabled {

@@ -1372,7 +1372,9 @@ test('separates toolbar groups in the requested order and wraps without clipping
     { label: 'Blockquotes and code blocks', buttons: ['Blockquote', 'Code block'], border: '1px' },
     { label: 'History', buttons: ['Undo', 'Redo', 'Find and replace'], border: '1px' },
   ])
-  expect(await groups.last().evaluate((element) => element.nextElementSibling?.getAttribute('data-action'))).toBe('submit')
+  expect(await groups.last().evaluate((element) =>
+    [...element.nextElementSibling!.querySelectorAll('button')].map((button) => button.dataset.action ?? (button.hasAttribute('data-fullscreen') ? 'fullscreen' : ''))))
+    .toEqual(['submit', 'fullscreen'])
   const separators = await groups.evaluateAll((elements) => elements.slice(1).map((element) => {
     const style = getComputedStyle(element)
     return [style.borderLeftColor, style.marginLeft, style.paddingLeft]

@@ -13,7 +13,6 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
   const helpItem = page.getByRole('menuitem', { name: 'Markdown help' })
   await expect(helpItem).toBeFocused()
   await expect(helpItem.locator('svg')).toHaveAttribute('aria-hidden', 'true')
@@ -27,7 +26,7 @@ test('opens a complete toolbar guide by keyboard and restores focus', async ({ p
   await expect(help.locator('dt > span:last-child')).toHaveText([
     'JigsawMD menu', 'Document info', 'Markdown source', 'Download HTML', 'Download Markdown', 'Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Edit link', 'Heading',
     'Bulleted list', 'Numbered list', 'Table', 'Insert image', 'Blockquote', 'Code block',
-    'Undo', 'Redo', 'Find and replace', 'Save',
+    'Undo', 'Redo', 'Find and replace', 'Save', 'Enter fullscreen',
   ])
   await expect(help.getByRole('button')).toHaveCount(1)
   await expect(help).toContainText('Ctrl/Cmd+B')
@@ -92,6 +91,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
     ['image', '[data-action="image"]'], ['quote', '[data-action="quote"]'],
     ['code-block', '[data-menu="code-block"]'], ['link', '[data-action="link"]'],
     ['undo', '[data-action="undo"]'], ['redo', '[data-action="redo"]'], ['find-replace', '[data-find-open]'],
+    ['fullscreen', '[data-fullscreen]'],
   ]
   const illustrations = await host.evaluate((element, mappings) => {
     const root = element.shadowRoot!
@@ -114,7 +114,7 @@ test('illustrates the real toolbar controls in order with readable shortcut synt
   await expect(help.locator('[data-help-icon="brand"] img')).toHaveAttribute('src',
     await page.locator('.brand-trigger img').getAttribute('src') ?? '')
   await expect(help.locator('[data-help-icon="submit"]')).toHaveText('Save')
-  await expect(help.locator('.help-button')).toHaveCount(22)
+  await expect(help.locator('.help-button')).toHaveCount(23)
   const shortcuts = await host.evaluate((element) =>
     [...element.shadowRoot!.querySelectorAll('#help-dialog code')].map((code) => code.textContent))
   for (const shortcut of [

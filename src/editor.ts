@@ -367,6 +367,14 @@ export class EditorEngine {
     this.savedRange = range.cloneRange()
   }
 
+  restoreSelection(): boolean {
+    const range = this.currentRange() ?? this.savedRange
+    if (!range || !this.root.contains(range.startContainer) || !this.root.contains(range.endContainer)) return false
+    this.root.focus({ preventScroll: true })
+    this.select(range)
+    return true
+  }
+
   private restoreRange(preferSaved = false): Range {
     const current = this.currentRange()
     if (current && !preferSaved) this.savedRange = current.cloneRange()
