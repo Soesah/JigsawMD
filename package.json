@@ -2,6 +2,7 @@
   "name": "@soesah/jigsaw-md",
   "version": "1.3.0",
   "description": "A framework-agnostic WYSIWYG Markdown editor",
+  "author": "Carl Giesberts <carl@front-crafter.nl>",
   "license": "MIT",
   "repository": {
     "type": "git",
