@@ -165,7 +165,7 @@ test('sanitizes unsafe URLs when generating HTML', async ({ page }) => {
   await host.evaluate((element) => {
     const editor = element as JigsawMdElement
     editor.value = '[Unsafe link](https://example.test/)'
-    editor.shadowRoot!.querySelector('a[href]')!.setAttribute('href', 'javascript:alert(1)')
+    editor.querySelector('a[href]')!.setAttribute('href', 'javascript:alert(1)')
   })
   await page.getByRole('button', { name: 'JigsawMD menu' }).click()
   const downloadPromise = page.waitForEvent('download')

@@ -1600,7 +1600,7 @@ test('inherits live page typography per editor while keeping interface and code 
   const second = page.locator('jigsaw-md').nth(1)
   const textProperties = ['font-family', 'font-size', 'font-weight', 'line-height', 'font-style', 'font-stretch', 'letter-spacing', 'word-spacing']
   const styles = async (target: typeof first, selector: string | null) => target.evaluate((element, args) => {
-    const node = args.selector ? element.shadowRoot!.querySelector(args.selector)! : element
+    const node = args.selector ? element.querySelector(args.selector)! : element
     const computed = getComputedStyle(node)
     return Object.fromEntries(args.properties.map((property) => [property, computed.getPropertyValue(property)]))
   }, { selector, properties: textProperties })

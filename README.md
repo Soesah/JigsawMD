@@ -248,7 +248,9 @@ Markdown is normalized rather than preserved byte-for-byte: marker style, whites
 
 ### Typography
 
-Document text inherits typography from the surrounding page or `<jigsaw-md>`; code remains monospace. Use `jigsaw-md::part(editor)` to override the editing surface. The interface uses bundled Ubuntu Regular with system-font fallback. Its Ubuntu Font Licence 1.0 and notice are included as `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow `data:` in `font-src` for the embedded font.
+The toolbar, menus, source editor, dialogs and status UI live in an open shadow root, protected from ordinary host element selectors. The visual editing surface is a slotted light-DOM child, so host document styles can affect its Markdown content. JigsawMD adds low-specificity, scoped defaults for that content in the same tree; host styles can override them. Task-list checkboxes are editor controls and retain their own styling even under generic host input rules. Treat the generated child and its slot as implementation details and use `value` or `getMarkdown()` to access the document.
+
+Document text inherits typography from the surrounding page or `<jigsaw-md>`; code remains monospace unless host styles override it. `jigsaw-md::part(editor)` styles the shadow wrapper around the visual surface, including inherited properties such as font size; use host CSS targeting `jigsaw-md [contenteditable]` or its descendants for the light-DOM content itself. The interface uses bundled Ubuntu Regular with system-font fallback. Its Ubuntu Font Licence 1.0 and notice are included as `src/fonts/LICENCE.txt` and `src/fonts/NOTICE.txt` in the package. Restrictive Content Security Policies must allow inline styles for component and document presentation and `data:` in `font-src` for the embedded font.
 
 ## Development
 

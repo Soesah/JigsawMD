@@ -19,7 +19,7 @@ test('exports sanitized HTML fragments using the editor conversion', async ({ pa
     const html = markdownToHtml(markdown)
     const container = document.createElement('div')
     container.innerHTML = html
-    const editorContent = editor.shadowRoot!.querySelector('[contenteditable="true"]')!.cloneNode(true) as Element
+    const editorContent = editor.querySelector('[contenteditable="true"]')!.cloneNode(true) as Element
     editorContent.querySelectorAll('input[type="checkbox"]').forEach((input) => input.removeAttribute('lang'))
     return {
       html,

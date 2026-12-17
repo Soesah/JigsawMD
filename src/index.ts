@@ -11,6 +11,7 @@ import { renderHtmlDocument, renderMarkdown, sourceWouldLoseContent } from './ma
 import { Localization, LocalizedError, LocalizedTypeError, canonicalLocale, localizeTree, type TranslationCatalog, type TranslationKey } from './i18n'
 import { features, type EditorFeature, type EditorSettings, type SettingsChangeDetail, type Theme } from './settings'
 import styles from './style.css?inline'
+import documentStyles from './document.css?inline'
 import frontCrafterLogo from './front-crafter.svg?inline'
 import ubuntuRegular from './fonts/ubuntu-regular.woff2?inline'
 
@@ -207,6 +208,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private readonly localization = new Localization()
   private readonly editorNode: HTMLElement
+  private readonly documentStyle: HTMLStyleElement
   private readonly sourceNode: HTMLTextAreaElement
   private readonly sourceWarning: HTMLDialogElement
   private tableGrid: TableGrid | null = null
@@ -332,8 +334,7 @@ export class JigsawMdElement extends HTMLElement {
             <button type="button" data-fullscreen aria-pressed="false" data-i18n-aria="enterFullscreen" data-i18n-title="enterFullscreen">${icon('fullscreen')}</button>
           </div>
         </div>
-        <div class="editor" part="editor" contenteditable="true" role="textbox"
-          aria-multiline="true" spellcheck="true"></div>
+        <div class="editor-frame" part="editor"><slot name="jigsaw-md-editor"></slot></div>
         <textarea class="source-editor" part="source-editor" spellcheck="true" hidden></textarea>
         <dialog class="source-warning" aria-labelledby="source-warning-title" aria-describedby="source-warning-description">
           <form method="dialog">
@@ -349,7 +350,15 @@ export class JigsawMdElement extends HTMLElement {
         <p class="live-word-count" part="word-count" hidden></p>
         <p class="save-status" part="save-status" role="status" hidden></p>
       </div>`
-    this.editorNode = shadow.querySelector('.editor')!
+    this.editorNode = this.ownerDocument.createElement('div')
+    this.editorNode.className = 'editor'
+    this.editorNode.slot = 'jigsaw-md-editor'
+    this.editorNode.setAttribute('contenteditable', 'true')
+    this.editorNode.setAttribute('role', 'textbox')
+    this.editorNode.setAttribute('aria-multiline', 'true')
+    this.editorNode.spellcheck = true
+    this.documentStyle = this.ownerDocument.createElement('style')
+    this.documentStyle.textContent = documentStyles
     this.shell = shadow.querySelector('.shell')!
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
@@ -416,6 +425,7 @@ export class JigsawMdElement extends HTMLElement {
 
   connectedCallback(): void {
     if (this.engine) return
+    if (this.editorNode.parentNode !== this) this.append(this.documentStyle, this.editorNode)
     registerInterfaceFont(this.ownerDocument)
     this.upgradeProperty('translations')
     this.upgradeProperty('value')

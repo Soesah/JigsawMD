@@ -1,0 +1,37 @@
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] > :first-child) { margin-top: 0; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] > :last-child) { margin-bottom: 0; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] h1, jigsaw-md > .editor[slot="jigsaw-md-editor"] h2, jigsaw-md > .editor[slot="jigsaw-md-editor"] h3) { line-height: 1.25; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] blockquote) { margin-left: 0; padding-left: 1em; border-left: 4px solid var(--border-subtle); color: var(--muted-text); }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] pre) { overflow: auto; padding: 12px; background: var(--muted-surface); border-radius: 5px; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] code) { font-family: ui-monospace, monospace; background: var(--muted-surface); }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] pre code) { background: none; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img) { max-width: 100%; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img:not([height])) { height: auto; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img[align]) { display: block; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img[align="left"]) { margin-right: auto; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img[align="center"]) { margin-inline: auto; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] img[align="right"]) { margin-left: auto; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] table) { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] th, jigsaw-md > .editor[slot="jigsaw-md-editor"] td) { min-width: 5em; padding: 6px 10px; border: 1px solid var(--border); }
+:where(jigsaw-md > .editor[slot="jigsaw-md-editor"] th) { background: var(--surface); }
+jigsaw-md > .editor[slot="jigsaw-md-editor"] input[type="checkbox"] {
+  all: revert !important;
+  appearance: none !important; -webkit-appearance: none !important;
+  box-sizing: border-box !important; font: inherit !important;
+  inline-size: 1.25em !important; block-size: 1.25em !important;
+  margin: 0 .4em 0 0 !important; vertical-align: -.25em !important;
+  border: 1.5px solid var(--input-border) !important; border-radius: 4px !important;
+  background: var(--background) center / 100% 100% no-repeat !important;
+  color: var(--confirm) !important; cursor: pointer !important;
+}
+jigsaw-md > .editor[slot="jigsaw-md-editor"] input[type="checkbox"]:checked {
+  border-color: var(--confirm) !important; background-color: var(--confirm) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+}
+jigsaw-md > .editor[slot="jigsaw-md-editor"] input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
+@media (forced-colors: active) {
+  jigsaw-md > .editor[slot="jigsaw-md-editor"] input[type="checkbox"] {
+    appearance: auto !important; -webkit-appearance: auto !important;
+    border: revert !important; background: revert !important;
+  }
+}
