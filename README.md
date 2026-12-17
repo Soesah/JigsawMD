@@ -272,3 +272,15 @@ The editing engine is in `src/editor.ts`; the link and image dialogs are in `src
 ## CI and releases
 
 The `CI and release` workflow runs on pushes to `main` and `develop` and pull requests targeting either branch. It uses Node 24, `npm ci`, typechecking, the production build, release-script tests, and the full Playwright suite in Chromium, Firefox, and WebKit. It also checks the actual npm tarball for the bundle, declarations, and Ubuntu font license and notice. A successful check is required before publication for that exact commit; pull requests and `develop` never publish.
+
+To prepare a release, first commit the intended changes and their `Unreleased` changelog entries, then run one of:
+
+```sh
+npm run release:patch
+npm run release:minor
+npm run release:major
+```
+
+The command bumps the npm manifest and lockfile, moves all unreleased notes to a dated section using the current UTC date, updates the changelog comparison links, and creates a local `Release <version>` commit containing those three files. It follows npm's version increment semantics, including prerelease promotion, without running npm lifecycle scripts. Review the commit before merging to `main`; the command does not tag, publish, push, or check remote destinations.
+
+Preparation requires a named branch, a clean working tree and index including untracked files, no ongoing Git operation, matching package and lockfile versions, and nonempty unreleased notes followed by the current dated release. Existing local target tags and malformed changelogs are rejected. If npm or a commit hook fails, inspect the remaining changes before retrying; the command never discards them. Run `npm run build && npm run test:release` to test release tooling, including preparation in isolated temporary repositories.

@@ -26,7 +26,11 @@
     "dev": "vite",
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:release": "node --test scripts/release.test.mjs scripts/prepare-release.test.mjs scripts/package-types.test.mjs",
+    "release:patch": "node scripts/prepare-release.mjs patch",
+    "release:minor": "node scripts/prepare-release.mjs minor",
+    "release:major": "node scripts/prepare-release.mjs major"
   },
   "dependencies": {
     "rehype-parse": "^9.0.1",

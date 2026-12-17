@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Local patch, minor, and major release preparation commands with changelog rotation and guarded version commits.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added
@@ -81,7 +85,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Light and dark themes, host typography inheritance, a bundled Ubuntu interface font, and Front Crafter branding.
 - CI and a dual-registry release workflow.
 
-[Unreleased]: https://github.com/Soesah/JigsawMD/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Soesah/JigsawMD/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Soesah/JigsawMD/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/Soesah/JigsawMD/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Soesah/JigsawMD/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Soesah/JigsawMD/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Soesah/JigsawMD/releases/tag/v1.0.0
