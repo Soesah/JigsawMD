@@ -1792,6 +1792,101 @@ test('blocks disabled controls and typing shortcuts while allowing removal and u
   expect(await markdown(page)).toBe('existing quote')
 })
 
+test('removes each active inline element at the caret without moving the caret', async ({ page }) => {
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
+  const formats = [
+    { name: 'Bold', tag: 'strong', source: '**hello**', other: '**other**' },
+    { name: 'Italic', tag: 'em', source: '*hello*', other: '*other*' },
+    { name: 'Underline', tag: 'u', source: '<u>hello</u>', other: '<u>other</u>' },
+    { name: 'Strikethrough', tag: 'del', source: '~~hello~~', other: '~~other~~' },
+    { name: 'Inline code', tag: 'code', source: '`hello`', other: '`other`' },
+  ]
+  for (const { name, tag, source, other } of formats) {
+    for (const offset of [0, 2, 5]) {
+      await setValue(page, `before ${source} after ${other}`)
+      await editor.locator(tag).first().evaluate((mark, position) => {
+        const text = mark.firstChild!
+        ;(mark.closest('[contenteditable]') as HTMLElement).focus()
+        document.getSelection()!.setBaseAndExtent(text, position, text, position)
+      }, offset)
+      const button = page.getByRole('button', { name, exact: true })
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      await button.click()
+      await expect(editor.locator(tag)).toHaveCount(1)
+      await expect(editor.locator(tag)).toHaveText('other')
+      await expect(editor).toHaveText('before hello after other')
+      expect(await editor.evaluate(() => {
+        const selection = document.getSelection()!
+        return { text: selection.anchorNode?.textContent, offset: selection.anchorOffset, collapsed: selection.isCollapsed }
+      })).toEqual({ text: 'hello', offset, collapsed: true })
+    }
+  }
+})
+
+test('retains nested formatting, history, disabled-feature removal and shortcut behavior at the caret', async ({ page }) => {
+  const host = page.locator('jigsaw-md')
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['bold'] } })
+  await setValue(page, '**before *nested* after** and **other**')
+  await editor.locator('strong em').evaluate((mark) => {
+    const text = mark.firstChild!
+    ;(mark.closest('[contenteditable]') as HTMLElement).focus()
+    document.getSelection()!.setBaseAndExtent(text, 3, text, 3)
+  })
+  await expect(page.getByRole('button', { name: 'Bold', exact: true })).toBeEnabled()
+  await page.keyboard.press('ControlOrMeta+B')
+  await expect(editor.locator('strong')).toHaveCount(1)
+  await expect(editor.locator('em')).toHaveText('nested')
+  await page.keyboard.type('X')
+  await expect(editor.locator('em')).toHaveText('nesXted')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect(editor.locator('em')).toHaveText('nested')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect(editor.locator('strong')).toHaveCount(2)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect(editor.locator('strong')).toHaveCount(1)
+})
+
+test('keeps element-boundary carets and partial-range formatting behavior', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, '**before *nested* after**')
+  await editor.locator('strong').evaluate((mark) => {
+    ;(mark.closest('[contenteditable]') as HTMLElement).focus()
+    document.getSelection()!.setBaseAndExtent(mark, 1, mark, 1)
+  })
+  const bold = page.getByRole('button', { name: 'Bold', exact: true })
+  await expect(bold).toHaveAttribute('aria-pressed', 'true')
+  await bold.click()
+  expect(await editor.evaluate(() => {
+    const selection = document.getSelection()!
+    return {
+      tag: (selection.anchorNode as Element).localName,
+      offset: selection.anchorOffset,
+      next: selection.anchorNode?.childNodes[selection.anchorOffset]?.nodeName,
+    }
+  })).toEqual({ tag: 'p', offset: 1, next: 'EM' })
+  await setValue(page, '**hello**')
+  await editor.locator('strong').evaluate((mark) => {
+    const text = mark.firstChild!
+    ;(mark.closest('[contenteditable]') as HTMLElement).focus()
+    document.getSelection()!.setBaseAndExtent(text, 1, text, 4)
+  })
+  await bold.click()
+  expect(await editor.locator('p').innerHTML()).toBe('<strong>h</strong>ell<strong>o</strong>')
+  await setValue(page, 'plain')
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ControlOrMeta+B')
+  await page.keyboard.type('X')
+  await expect(editor.locator('strong')).toHaveText(/X/)
+  await setValue(page, '```js\nconst value = 1\n```')
+  await editor.locator('pre code').click()
+  await page.getByRole('button', { name: 'Inline code', exact: true }).click()
+  await expect(editor.locator('pre code')).toHaveText('const value = 1')
+})
+
 test('degrades disabled pasted features to text without altering loaded content', async ({ page }) => {
   const host = page.locator('jigsaw-md')
   const editor = page.getByRole('textbox', { name: 'Markdown editor' })

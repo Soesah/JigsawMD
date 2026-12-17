@@ -577,9 +577,20 @@ export class EditorEngine {
     const mark = closest(range.commonAncestorContainer, tag, this.root)
     if (mark && mark.contains(range.startContainer) && mark.contains(range.endContainer)) {
       if (range.collapsed) {
-        const text = document.createTextNode('\u200b')
-        mark.after(text)
-        this.caret(text, true)
+        if (tag === 'code' && mark.closest('pre')) {
+          const text = document.createTextNode('\u200b')
+          mark.after(text)
+          this.caret(text, true)
+          return
+        }
+        const container = range.startContainer
+        const offset = range.startOffset
+        const parent = mark.parentNode!
+        const index = [...parent.childNodes].indexOf(mark)
+        mark.replaceWith(...mark.childNodes)
+        range.setStart(container === mark ? parent : container, container === mark ? index + offset : offset)
+        range.collapse(true)
+        this.select(range)
         return
       }
       const before = range.cloneRange()
