@@ -73,6 +73,9 @@ const tableControls: { action: EditorAction; label: TranslationKey }[] = [
   { action: 'delete-table', label: 'deleteTable' },
 ]
 
+const contextTableControls = ['add-row-before', 'add-row', 'delete-row', 'add-column-before', 'add-column', 'delete-column', 'delete-table']
+  .map((action) => tableControls.find((control) => control.action === action)!)
+
 const icons: Record<string, string> = {
   bold: '<path d="M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z"/>',
   italic: '<path d="M10 4h8M6 20h8M14 4l-4 16"/>',
@@ -214,6 +217,9 @@ export class JigsawMdElement extends HTMLElement {
   private tableGrid: TableGrid | null = null
   private readonly toolbar: HTMLElement
   private readonly shell: HTMLElement
+  private readonly contextMenu: HTMLElement
+  private contextListAction: 'bullet-list' | 'ordered-list' | null = null
+  private contextPoint: { x: number; y: number } | null = null
   private readonly codeLanguageBar: HTMLElement
   private readonly codeLanguageSelect: HTMLSelectElement
   private readonly status: HTMLElement
@@ -349,6 +355,21 @@ export class JigsawMdElement extends HTMLElement {
         <p class="status" part="status" role="alert"></p>
         <p class="live-word-count" part="word-count" hidden></p>
         <p class="save-status" part="save-status" role="status" hidden></p>
+        <div class="context-menu" role="menu" data-i18n-aria="contextMenu" hidden>
+          <div role="group" data-context-group="list" data-i18n-aria="list" hidden>
+            <p class="context-label" aria-hidden="true" data-i18n="list"></p>
+            <button type="button" role="menuitem" tabindex="-1" data-context-action="list" data-i18n="removeFromList"></button>
+          </div>
+          <div role="group" data-context-group="table" data-i18n-aria="table" hidden>
+            <p class="context-label" aria-hidden="true" data-i18n="table"></p>
+            ${contextTableControls.map(({ action, label }) =>
+              `<button type="button" role="menuitem" tabindex="-1" data-context-action="${action}" data-i18n="${label}"></button>`).join('')}
+          </div>
+          <div role="group" data-context-group="link" data-i18n-aria="link" hidden>
+            <p class="context-label" aria-hidden="true" data-i18n="link"></p>
+            <button type="button" role="menuitem" tabindex="-1" data-context-action="link" data-i18n="link"></button>
+          </div>
+        </div>
       </div>`
     this.editorNode = this.ownerDocument.createElement('div')
     this.editorNode.className = 'editor'
@@ -360,6 +381,7 @@ export class JigsawMdElement extends HTMLElement {
     this.documentStyle = this.ownerDocument.createElement('style')
     this.documentStyle.textContent = documentStyles
     this.shell = shadow.querySelector('.shell')!
+    this.contextMenu = shadow.querySelector('.context-menu')!
     this.sourceNode = shadow.querySelector('.source-editor')!
     this.sourceWarning = shadow.querySelector('.source-warning')!
     this.toolbar = shadow.querySelector('.toolbar')!
@@ -476,6 +498,7 @@ export class JigsawMdElement extends HTMLElement {
     })
     const setMenu = (entry: typeof menus[number], open: boolean, focus?: 'first' | 'last' | 'trigger') => {
       if (open) {
+        this.closeContextMenu()
         for (const other of menus) if (other !== entry) setMenu(other, false)
         this.updateControls()
       }
@@ -609,6 +632,76 @@ export class JigsawMdElement extends HTMLElement {
         else if (event.key === 'Tab') setMenu(entry, false, 'trigger')
       }, { signal })
     }
+    const openContextMenu = (event: MouseEvent | KeyboardEvent): boolean => {
+      if (!this.engine) return false
+      if (event instanceof MouseEvent && (event.clientX !== 0 || event.clientY !== 0)) {
+        const target = event.target instanceof Element ? event.target.closest<HTMLElement>('a,td,th,li') : null
+        if (!target || !this.editorNode.contains(target)) return false
+        if (target.matches('li') && (target.parentElement?.parentElement !== this.editorNode ||
+            target.querySelector('ul,ol,input,p,pre,blockquote,table,h1,h2,h3,h4,h5,h6'))) return false
+        this.engine.selectContextAt(target, event.clientX, event.clientY)
+      }
+      const context = this.engine.contextSelection()
+      if (!context || (!context.list && !context.table && !context.link)) return false
+      for (const entry of menus) if (!entry.menu.hidden) setMenu(entry, false)
+      this.contextListAction = context.list
+      for (const group of this.contextMenu.querySelectorAll<HTMLElement>('[data-context-group]')) {
+        group.hidden = !context[group.dataset.contextGroup as 'list' | 'table' | 'link']
+      }
+      for (const button of this.contextMenu.querySelectorAll<HTMLButtonElement>('[data-context-action]')) {
+        const action = button.dataset.contextAction === 'list' ? context.list : button.dataset.contextAction
+        button.disabled = !action || this.actionDisabled(action)
+      }
+      this.contextMenu.hidden = false
+      const editorRect = this.editorNode.getBoundingClientRect()
+      const rect = context.rect
+      const pointer = event instanceof MouseEvent && (event.clientX !== 0 || event.clientY !== 0)
+      const x = pointer ? event.clientX : rect.width || rect.height ? rect.left : editorRect.left
+      const y = pointer ? event.clientY : rect.width || rect.height ? rect.bottom : editorRect.top
+      this.contextPoint = { x, y }
+      this.positionContextMenu(x, y)
+      this.contextItems()[0]?.focus({ preventScroll: true })
+      return true
+    }
+    this.editorNode.addEventListener('contextmenu', (event) => {
+      if (openContextMenu(event)) event.preventDefault()
+    }, { signal })
+    this.editorNode.addEventListener('keydown', (event) => {
+      if ((event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) && openContextMenu(event)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }, { signal })
+    this.contextMenu.addEventListener('keydown', (event) => {
+      const items = this.contextItems()
+      const index = items.indexOf(this.shadowRoot!.activeElement as HTMLButtonElement)
+      const move = (to: number) => { event.preventDefault(); if (items.length) items[(to + items.length) % items.length].focus() }
+      if (event.key === 'ArrowDown') move(index + 1)
+      else if (event.key === 'ArrowUp') move(index < 0 ? -1 : index - 1)
+      else if (event.key === 'Home') move(0)
+      else if (event.key === 'End') move(-1)
+      else if (event.key === 'Escape' || event.key === 'Tab') {
+        event.preventDefault()
+        event.stopPropagation()
+        this.closeContextMenu(true)
+      }
+    }, { signal })
+    this.contextMenu.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('[data-context-action]')
+      if (!button || button.disabled) return
+      const action = button.dataset.contextAction === 'list' ? this.contextListAction : button.dataset.contextAction
+      this.closeContextMenu(true)
+      if (action === 'link') this.linkDialog.open()
+      else if (action) this.engine?.action(action as EditorAction)
+      this.updateControls()
+    }, { signal })
+    this.ownerDocument.addEventListener('pointerdown', (event) => {
+      if (!this.contextMenu.hidden && !event.composedPath().includes(this.contextMenu)) this.closeContextMenu()
+    }, { signal, capture: true })
+    this.ownerDocument.addEventListener('scroll', (event) => {
+      if (!event.composedPath().includes(this.contextMenu)) this.closeContextMenu()
+    }, { signal, capture: true })
+    window.addEventListener('resize', () => this.closeContextMenu(), { signal })
     this.shadowRoot!.addEventListener('pointerdown', (event) => {
       for (const entry of menus) {
         if (!entry.menu.hidden && !entry.wrap.contains(event.target as Node)) setMenu(entry, false)
@@ -752,6 +845,7 @@ export class JigsawMdElement extends HTMLElement {
 
   disconnectedCallback(): void {
     if (!this.engine) return
+    this.closeContextMenu()
     this.leaveViewport()
     this.pendingValue = this.getMarkdown()
     this.generation++
@@ -772,6 +866,50 @@ export class JigsawMdElement extends HTMLElement {
     this.colorPreference = null
     this.engine.destroy()
     this.engine = null
+  }
+
+  private closeContextMenu(restore = false): void {
+    if (this.contextMenu.hidden) return
+    this.contextMenu.hidden = true
+    this.contextListAction = null
+    this.contextPoint = null
+    if (restore) this.engine?.restoreSelection()
+  }
+
+  private contextItems(): HTMLButtonElement[] {
+    return [...this.contextMenu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+      .filter((button) => !button.closest<HTMLElement>('[data-context-group]')!.hidden)
+  }
+
+  private positionContextMenu(x: number, y: number): void {
+    const shell = this.shell.getBoundingClientRect()
+    let left = Math.max(shell.left, 0)
+    let top = Math.max(shell.top, 0)
+    let right = Math.min(shell.right, this.ownerDocument.defaultView!.innerWidth)
+    let bottom = Math.min(shell.bottom, this.ownerDocument.defaultView!.innerHeight)
+    let ancestor: Element | null = this
+    while (ancestor) {
+      const style = getComputedStyle(ancestor)
+      const rect = ancestor.getBoundingClientRect()
+      if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
+        left = Math.max(left, rect.left + ancestor.clientLeft)
+        right = Math.min(right, rect.left + ancestor.clientLeft + ancestor.clientWidth)
+      }
+      if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+        top = Math.max(top, rect.top + ancestor.clientTop)
+        bottom = Math.min(bottom, rect.top + ancestor.clientTop + ancestor.clientHeight)
+      }
+      const root: Node = ancestor.getRootNode()
+      ancestor = ancestor.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    }
+    this.contextMenu.style.minWidth = `${Math.min(190, Math.max(0, right - left))}px`
+    this.contextMenu.style.maxWidth = `${Math.max(0, right - left)}px`
+    this.contextMenu.style.maxHeight = `${Math.max(0, bottom - top)}px`
+    const rect = this.contextMenu.getBoundingClientRect()
+    const desiredLeft = this.localization.direction === 'rtl' ? x - rect.width : x
+    const desiredTop = y + rect.height <= bottom ? y : y - rect.height
+    this.contextMenu.style.left = `${Math.max(left, Math.min(desiredLeft, right - rect.width)) - shell.left - this.shell.clientLeft}px`
+    this.contextMenu.style.top = `${Math.max(top, Math.min(desiredTop, bottom - rect.height)) - shell.top - this.shell.clientTop}px`
   }
 
   private enterViewport(): void {
@@ -903,6 +1041,7 @@ export class JigsawMdElement extends HTMLElement {
   set value(markdown: string) {
     if (typeof markdown !== 'string') throw new TypeError('JigsawMD value must be a string.')
     if (markdown === this.getMarkdown()) return
+    this.closeContextMenu()
     this.imageDialog.cancelDroppedUpload()
     this.pendingValue = markdown
     if (this.sourceView) this.sourceNode.value = markdown
@@ -1037,6 +1176,7 @@ export class JigsawMdElement extends HTMLElement {
 
   private setSourceView(enabled: boolean): void {
     if (enabled === this.sourceView) return
+    this.closeContextMenu()
     if (enabled) {
       this.sourceInitial = this.getMarkdown()
       this.sourceNode.value = this.sourceInitial
@@ -1091,21 +1231,17 @@ export class JigsawMdElement extends HTMLElement {
       if (button.hasAttribute('aria-checked')) {
         button.setAttribute('aria-checked', String(this.engine.isActive(action as EditorAction)))
       }
-      if (action === 'undo') button.disabled = !this.engine.canUndo
-      else if (action === 'redo') button.disabled = !this.engine.canRedo
-      else if (action === 'image') button.disabled = this.imageDialog.pending
-      else if (action === 'delete-row') button.disabled = !this.engine.canDeleteRow()
-      else if (action === 'add-row-before') button.disabled = !this.engine.canInsertRowBefore()
-      else if (action === 'delete-column') button.disabled = !this.engine.canDeleteColumn()
-      else if (['add-row', 'add-column', 'add-column-before', 'delete-table', 'align-default', 'align-left', 'align-center', 'align-right'].includes(action)) {
-        button.disabled = !this.engine.inTable()
-      } else if (['h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
-        button.disabled = this.engine.inTable()
-      } else button.disabled = false
-      if (!['undo', 'redo', 'submit'].includes(action)) {
-        button.disabled ||= !this.engine.canPerform(action as EditorAction | 'link' | 'image')
+      button.disabled = this.actionDisabled(action)
+    }
+    if (!this.contextMenu.hidden) {
+      const focused = this.shadowRoot!.activeElement
+      for (const button of this.contextMenu.querySelectorAll<HTMLButtonElement>('[data-context-action]')) {
+        const action = button.dataset.contextAction === 'list' ? this.contextListAction : button.dataset.contextAction
+        button.disabled = !action || this.actionDisabled(action)
       }
-      if (this.sourceView && action !== 'submit') button.disabled = true
+      if (focused instanceof HTMLButtonElement && focused.disabled && this.contextMenu.contains(focused)) {
+        this.contextItems()[0]?.focus({ preventScroll: true })
+      }
     }
     const heading = this.toolbar.querySelector<HTMLButtonElement>('[data-menu="heading"]')!
     heading.disabled = this.sourceView || this.engine.inTable() || !headingControls.some(({ action }) => this.engine!.canPerform(action))
@@ -1130,6 +1266,27 @@ export class JigsawMdElement extends HTMLElement {
     }
     this.imageDialog.updateControls()
     this.updateCodeLanguage()
+  }
+
+  private actionDisabled(action: string): boolean {
+    const engine = this.engine
+    if (!engine) return true
+    let disabled = false
+    if (action === 'undo') disabled = !engine.canUndo
+    else if (action === 'redo') disabled = !engine.canRedo
+    else if (action === 'image') disabled = this.imageDialog.pending
+    else if (action === 'delete-row') disabled = !engine.canDeleteRow()
+    else if (action === 'add-row-before') disabled = !engine.canInsertRowBefore()
+    else if (action === 'delete-column') disabled = !engine.canDeleteColumn()
+    else if (['add-row', 'add-column', 'add-column-before', 'delete-table', 'align-default', 'align-left', 'align-center', 'align-right'].includes(action)) {
+      disabled = !engine.inTable()
+    } else if (['h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'quote', 'code-block', 'table'].includes(action)) {
+      disabled = engine.inTable()
+    }
+    if (!['undo', 'redo', 'submit'].includes(action)) {
+      disabled ||= !engine.canPerform(action as EditorAction | 'link' | 'image')
+    }
+    return disabled || (this.sourceView && action !== 'submit')
   }
 
   private updateCodeLanguage(): void {
@@ -1241,7 +1398,7 @@ export class JigsawMdElement extends HTMLElement {
   }
 
   private updateLocalization(): void {
-    for (const element of [this.toolbar, this.codeLanguageBar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
+    for (const element of [this.toolbar, this.contextMenu, this.codeLanguageBar, this.status, this.sourceWarning, this.findDialog.element, this.linkDialog.element, this.imageDialog.element,
       this.settingsDialog.element, this.helpDialog.element, this.documentInfoDialog.element, this.aboutDialog.element]) {
       element.lang = this.localization.locale
       element.dir = this.localization.direction
@@ -1260,6 +1417,7 @@ export class JigsawMdElement extends HTMLElement {
     this.updateStatus()
     this.updateWordCount()
     this.updateSaveStatus()
+    if (this.contextPoint && !this.contextMenu.hidden) this.positionContextMenu(this.contextPoint.x, this.contextPoint.y)
   }
 
   private updateSaveStatus(): void {

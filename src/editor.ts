@@ -375,6 +375,52 @@ export class EditorEngine {
     return true
   }
 
+  selectContextAt(target: HTMLElement, x: number, y: number): void {
+    const current = this.currentRange()
+    if (current && !current.collapsed && target.contains(current.startContainer) && target.contains(current.endContainer) &&
+        [...current.getClientRects()].some((rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) {
+      this.savedRange = current.cloneRange()
+      return
+    }
+    const roots: ShadowRoot[] = []
+    let node: Node = this.root
+    while (node.getRootNode() instanceof ShadowRoot) {
+      const shadow = node.getRootNode() as ShadowRoot
+      roots.push(shadow)
+      node = shadow.host
+    }
+    const doc = this.root.ownerDocument
+    const position = doc.caretPositionFromPoint?.(x, y, { shadowRoots: roots })
+    let range = position ? doc.createRange() : doc.caretRangeFromPoint?.(x, y) ?? null
+    if (position && range) {
+      range.setStart(position.offsetNode, position.offset)
+      range.collapse(true)
+    }
+    if (!range || !target.contains(range.startContainer)) {
+      range = doc.createRange()
+      range.selectNodeContents(target)
+      range.collapse(true)
+    }
+    this.select(range)
+  }
+
+  contextSelection(): { list: 'bullet-list' | 'ordered-list' | null; table: boolean; link: boolean; rect: DOMRect } | null {
+    const range = this.currentRange()
+    if (!range) return null
+    this.savedRange = range.cloneRange()
+    const item = closest(range.startContainer, 'li', this.root)
+    const list = item?.parentElement
+    const listAction = list?.parentElement === this.root && list.matches('ul,ol') &&
+      !item?.querySelector('ul,ol,input,p,pre,blockquote,table,h1,h2,h3,h4,h5,h6')
+      ? (list.localName === 'ul' ? 'bullet-list' : 'ordered-list') : null
+    return {
+      list: listAction,
+      table: this.inTable(),
+      link: !!this.linkUrl(),
+      rect: range.getBoundingClientRect(),
+    }
+  }
+
   private restoreRange(preferSaved = false): Range {
     const current = this.currentRange()
     if (current && !preferSaved) this.savedRange = current.cloneRange()

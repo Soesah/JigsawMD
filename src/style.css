@@ -58,6 +58,7 @@
 .live-word-count[hidden], .save-status[hidden] { display: none; }
 
 .shell {
+  position: relative;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
@@ -114,6 +115,18 @@ button:disabled { opacity: .42; cursor: not-allowed; }
   border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
 }
 .menu[hidden] { display: none; }
+.context-menu {
+  position: absolute; z-index: 20; overflow: auto; min-width: min(190px, 100%);
+  padding: 4px; border: 1px solid var(--border-subtle); border-radius: 6px;
+  background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+  font: 400 14px/1.5 "JigsawMD Ubuntu", system-ui, sans-serif;
+}
+.context-menu[hidden], .context-menu [hidden] { display: none; }
+.context-menu [role="group"] + [role="group"]:not([hidden]) { border-top: 1px solid var(--border-subtle); }
+.context-menu .context-label { margin: 0; padding: 4px 8px; color: var(--muted-text); font-size: .85em; }
+.context-menu button { display: flex; width: 100%; text-align: start; overflow-wrap: anywhere; }
+.context-menu button[data-context-action^="delete-"] { color: var(--error); }
+.context-menu button[data-context-action^="delete-"]:hover:not(:disabled) { background: var(--danger-hover); }
 .table-grid-panel, .align-panel { position: absolute; z-index: 11; overflow: auto; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); box-shadow: 0 4px 12px rgb(0 0 0 / 30%); }
 .table-grid-panel[hidden], .align-panel[hidden] { display: none; }
 .align-panel { padding: 4px; min-width: 190px; }
