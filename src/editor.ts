@@ -577,12 +577,6 @@ export class EditorEngine {
     const mark = closest(range.commonAncestorContainer, tag, this.root)
     if (mark && mark.contains(range.startContainer) && mark.contains(range.endContainer)) {
       if (range.collapsed) {
-        if (tag === 'code' && mark.closest('pre')) {
-          const text = document.createTextNode('\u200b')
-          mark.after(text)
-          this.caret(text, true)
-          return
-        }
         const container = range.startContainer
         const offset = range.startOffset
         const parent = mark.parentNode!
@@ -660,8 +654,108 @@ export class EditorEngine {
     return found
   }
 
+  private formatWord(range: Range, tag: string): void {
+    if (closest(range.startContainer, 'pre', this.root)) return
+    const block = closest(range.startContainer, blockSelector, this.root) ?? this.root
+    const nodes: { node: Text; start: number; end: number }[] = []
+    let text = ''
+    let caret = -1
+    const collect = (node: Node): void => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const value = node.textContent ?? ''
+        if (node === range.startContainer) caret = text.length + range.startOffset
+        nodes.push({ node: node as Text, start: text.length, end: text.length + value.length })
+        text += value
+        return
+      }
+      if (node instanceof Element && node !== block &&
+          (node.matches(`${blockSelector},br,hr,img,input`) || node.getAttribute('contenteditable') === 'false')) {
+        text += '\n'
+        return
+      }
+      node.childNodes.forEach((child, index) => {
+        if (node === range.startContainer && range.startOffset === index) caret = text.length
+        collect(child)
+      })
+      if (node === range.startContainer && range.startOffset === node.childNodes.length) caret = text.length
+    }
+    collect(block)
+    if (caret < 0) return
+
+    const words: { start: number; end: number }[] = []
+    if (typeof Intl.Segmenter === 'function') {
+      for (const segment of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)) {
+        if (segment.isWordLike) words.push({ start: segment.index, end: segment.index + segment.segment.length })
+      }
+    } else {
+      for (const match of text.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)) {
+        words.push({ start: match.index, end: match.index + match[0].length })
+      }
+    }
+    const candidates = words.filter(({ start, end }) => start <= caret && caret <= end)
+    if (candidates.length !== 1) return
+    const { start, end } = candidates[0]
+    const first = nodes.find((entry) => entry.start <= start && start < entry.end)
+    const last = nodes.find((entry) => entry.start < end && end <= entry.end)
+    if (!first || !last) return
+
+    // Markdown code spans contain plain text, so retain surrounding inline elements.
+    if (tag === 'code') {
+      let caretNode: Text | null = null
+      let caretOffset = 0
+      for (const entry of nodes.slice().reverse()) {
+        const from = Math.max(start, entry.start) - entry.start
+        const to = Math.min(end, entry.end) - entry.start
+        if (from >= to) continue
+        if (to < entry.node.length) entry.node.splitText(to)
+        const selected = from ? entry.node.splitText(from) : entry.node
+        if (!closest(selected, 'code', this.root)) {
+          const wrapper = document.createElement('code')
+          selected.before(wrapper)
+          wrapper.append(selected)
+        }
+        if (entry.start + from <= caret && caret <= entry.start + to) {
+          caretNode = selected
+          caretOffset = caret - entry.start - from
+        }
+      }
+      if (caretNode) {
+        range.setStart(caretNode, caretOffset)
+        range.collapse(true)
+        this.select(range)
+      }
+      return
+    }
+
+    const word = document.createRange()
+    word.setStart(first.node, start - first.start)
+    word.setEnd(last.node, end - last.start)
+    if (word.collapsed) return
+    const wrapper = document.createElement(tag)
+    wrapper.append(word.extractContents())
+    word.insertNode(wrapper)
+    const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT)
+    let remaining = caret - start
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const length = node.textContent?.length ?? 0
+      if (remaining <= length) {
+        range.setStart(node, remaining)
+        range.collapse(true)
+        this.select(range)
+        return
+      }
+      remaining -= length
+    }
+  }
+
   private formatInline(range: Range, tag: string, removingOnly: boolean): void {
     if (range.collapsed) {
+      if (closest(range.startContainer, 'pre', this.root)) return
+      if (!closest(range.startContainer, tag, this.root)) {
+        if (!removingOnly) this.formatWord(range, tag)
+        return
+      }
       this.toggleInline(range, tag)
       return
     }
