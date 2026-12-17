@@ -2477,6 +2477,31 @@ test('underline insertion is opt-in per instance while existing underlines remai
   expect(await host.evaluate((element) => (element as JigsawMdElement).settings.enableUnderline)).toBe(false)
 })
 
+test('inline content placed directly in the editing surface serializes as one paragraph', async ({ page }) => {
+  const host = page.locator('jigsaw-md').first()
+  await host.evaluate((element) => { (element as JigsawMdElement).settings = { enableUnderline: true } })
+  await host.getByRole('textbox', { name: 'Markdown editor' }).evaluate((editor) => {
+    editor.innerHTML = '<u>under</u> <strong>bold</strong>'
+  })
+  expect(await markdown(page)).toBe('<u>under</u> **bold**')
+})
+
+test('Ctrl/Cmd+K sees the selection made immediately before the shortcut', async ({ page }) => {
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' })
+  await setValue(page, '[existing](/old)')
+  await page.locator('jigsaw-md').evaluate((element) => { (element as JigsawMdElement).settings = { disabledFeatures: ['link'] } })
+  await editor.click()
+  await editor.evaluate((root) => {
+    const range = document.createRange()
+    range.selectNodeContents(root.querySelector('a')!)
+    const selection = (root.getRootNode() as Document | ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? window.getSelection()
+    selection!.removeAllRanges()
+    selection!.addRange(range)
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+  })
+  await expect(page.locator('#link-dialog')).toBeVisible()
+})
+
 test('pasted underline follows the opt-in without stripping other formatting', async ({ page }) => {
   const host = page.locator('jigsaw-md').first()
   const editor = host.getByRole('textbox', { name: 'Markdown editor' })

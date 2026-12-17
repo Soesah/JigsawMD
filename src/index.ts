@@ -807,6 +807,7 @@ export class JigsawMdElement extends HTMLElement {
     this.editorNode.addEventListener('keydown', (event) => {
       if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
+      this.engine?.refreshSelection()
       if (this.engine?.canPerform('link')) this.linkDialog.open()
     }, { signal })
     const closeSourceWarning = () => { this.sourceWarning.close(); this.sourceNode.focus() }

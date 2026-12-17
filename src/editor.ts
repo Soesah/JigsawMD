@@ -998,6 +998,12 @@ export class EditorEngine {
     })
   }
 
+  // selectionchange is asynchronous, so shortcuts refresh the saved range before consulting it.
+  refreshSelection(): void {
+    const range = this.currentRange()
+    if (range) this.savedRange = range.cloneRange()
+  }
+
   linkUrl(): string {
     return closest(this.savedRange?.commonAncestorContainer ?? null, 'a', this.root)?.getAttribute('href') ?? ''
   }

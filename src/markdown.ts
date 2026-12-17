@@ -344,6 +344,27 @@ export function renderHtmlDocument(markdown: string, ownerDocument: Document, op
   return `<!doctype html>\n${doc.documentElement.outerHTML}\n`
 }
 
+const blockTags = 'p,div,h1,h2,h3,h4,h5,h6,blockquote,pre,ul,ol,table,hr'
+
+// Inline content placed directly in the root (for example by a paste) must serialize as one paragraph,
+// otherwise the raw <u> html nodes become separate blocks.
+function wrapLooseInlineContent(root: HTMLElement): void {
+  let run: Node[] = []
+  const flush = (before: Node | null) => {
+    if (run.some((node) => node.nodeType !== Node.TEXT_NODE || node.textContent?.trim())) {
+      const paragraph = document.createElement('p')
+      root.insertBefore(paragraph, before)
+      paragraph.append(...run)
+    }
+    run = []
+  }
+  for (const node of [...root.childNodes]) {
+    if (node instanceof Element && node.matches(blockTags)) flush(node)
+    else run.push(node)
+  }
+  flush(null)
+}
+
 export function serializeMarkdown(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
   const originals = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
@@ -355,5 +376,6 @@ export function serializeMarkdown(root: HTMLElement): string {
   while (walker.nextNode()) {
     walker.currentNode.textContent = walker.currentNode.textContent?.replaceAll('\u200b', '') ?? ''
   }
+  wrapLooseInlineContent(clone)
   return String(htmlToMarkdown.processSync(clone.innerHTML)).replace(/\n$/, '')
 }
