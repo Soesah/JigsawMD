@@ -98,12 +98,21 @@ test('prepares the current repository manifests and changelog in an isolated rep
   for (const file of releaseFiles) {
     copyFileSync(new URL(`../${file}`, import.meta.url), join(dir, file))
   }
+  const changelogPath = join(dir, 'CHANGELOG.md')
+  const changelog = readFileSync(changelogPath, 'utf8')
+  const fixtureChangelog = changelog.replace(
+    /^(## \[Unreleased\])(\r?\n)/m,
+    '$1$2$2### Fixed$2$2- Fixture release note.$2',
+  )
+  assert.notEqual(fixtureChangelog, changelog, 'Expected an Unreleased heading in the current changelog')
+  writeFileSync(changelogPath, fixtureChangelog)
   git(dir, 'add', '--', ...releaseFiles)
   git(dir, 'commit', '--quiet', '-m', 'Current package')
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   const target = nextReleaseVersion(manifest.version, 'patch')
   const result = prepare(dir, 'patch')
   assert.equal(result.status, 0, result.stderr)
+  assert.match(readFileSync(changelogPath, 'utf8'), new RegExp(`## \\[${target.replaceAll('.', '\\.')}\\] - \\d{4}-\\d{2}-\\d{2}[\\s\\S]*?- Fixture release note\\.`))
   assert.equal(git(dir, 'log', '-1', '--format=%s'), `Release ${target}`)
   assert.equal(git(dir, 'status', '--porcelain=v1'), '')
 })
