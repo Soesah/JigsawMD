@@ -27,6 +27,7 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
+    "test:unit": "node --experimental-transform-types --test tests/unit/markdown.test.mjs",
     "test:release": "node --test scripts/release.test.mjs scripts/prepare-release.test.mjs scripts/package-types.test.mjs",
     "release:patch": "node scripts/prepare-release.mjs patch",
     "release:minor": "node scripts/prepare-release.mjs minor",

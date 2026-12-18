@@ -261,11 +261,13 @@ npm install
 npm run dev                 # Local demo
 npm run typecheck
 npm run build               # ES module and declarations in dist/
+npm run test:unit           # Pure helpers and provider protocol (Node 22.7+)
 npx playwright install      # Install browser engines once
 npm test                    # Chromium, Firefox, and WebKit
 ```
 
 To run one browser, use `npm test -- --project=chromium`.
+The focused unit tests use Node's built-in test runner; DOM/editor interactions remain covered by Playwright.
 
 The editing engine is in `src/editor.ts`; the link and image dialogs are in `src/dialogs/`.
 
